@@ -1,0 +1,125 @@
+diagrama de sequencia:
+
+@startuml
+title Parking Control - Diagrama de Sequência
+
+autonumber
+hide footbox
+
+actor Cliente
+actor Operador
+
+boundary "Sistema Parking Control" as Sistema
+control "VAGA" as Vaga
+control "MOVIMENTACAO" as Movimentacao
+control "CATEGORIA_VAGA" as Categoria
+control "PAGAMENTO" as Pagamento
+control "LOG_AUDITORIA_VAGA" as Auditoria
+database "Banco de Dados" as BD
+
+== Entrada do veículo ==
+
+Cliente -> Operador : Solicitar entrada
+Operador -> Sistema : Informar placa do veículo
+
+Sistema -> BD : Consultar veículo cadastrado
+
+alt Veículo não cadastrado
+    Sistema --> Operador : Solicitar cadastro
+    Operador -> Sistema : Cadastrar cliente e veículo
+    Sistema -> BD : Salvar cliente e veículo
+    BD --> Sistema : Cadastro realizado
+else Veículo cadastrado
+    BD --> Sistema : Retornar dados do veículo
+end
+
+Sistema -> BD : Consultar movimentação ativa
+
+alt Veículo já está no estacionamento
+    BD --> Sistema : Movimentação ativa encontrada
+    Sistema --> Operador : Impedir nova entrada
+else Veículo sem movimentação ativa
+    BD --> Sistema : Nenhuma movimentação ativa
+
+    Sistema -> Vaga : Consultar vaga disponível
+    Vaga -> BD : Buscar vaga LIVRE
+
+    alt Não existe vaga disponível
+        BD --> Vaga : Nenhuma vaga encontrada
+        Vaga --> Sistema : Entrada indisponível
+        Sistema --> Operador : Informar indisponibilidade
+    else Vaga disponível
+        BD --> Vaga : Retornar vaga disponível
+        Vaga --> Sistema : Informar vaga selecionada
+
+        Sistema -> BD : Iniciar transação
+        Sistema -> Vaga : Bloquear e validar vaga
+        Vaga -> BD : Verificar status da vaga
+
+        alt Vaga permanece LIVRE
+            BD --> Vaga : Vaga disponível
+
+            Sistema -> Movimentacao : Registrar entrada
+            Movimentacao -> BD : Inserir movimentação ativa
+            BD --> Movimentacao : Movimentação registrada
+
+            Sistema -> Vaga : Alterar status para OCUPADA
+            Vaga -> BD : Atualizar status
+
+            BD -> Auditoria : Registrar alteração da vaga
+            Auditoria -> BD : Salvar log de auditoria
+
+            Sistema -> BD : Confirmar transação
+            Sistema --> Operador : Entrada confirmada
+            Operador --> Cliente : Informar vaga atribuída
+        else Vaga indisponível
+            Sistema -> BD : Desfazer transação
+            Sistema --> Operador : Solicitar outra vaga
+        end
+    end
+end
+
+== Saída do veículo ==
+
+Cliente -> Operador : Solicitar saída
+Operador -> Sistema : Informar placa do veículo
+Sistema -> BD : Consultar movimentação ativa
+
+alt Movimentação não encontrada
+    BD --> Sistema : Nenhuma movimentação ativa
+    Sistema --> Operador : Informar inconsistência
+else Movimentação encontrada
+    BD --> Sistema : Retornar entrada e vaga
+
+    Sistema -> Categoria : Consultar tarifas da categoria
+    Categoria -> BD : Buscar valores cadastrados
+    BD --> Categoria : Retornar tarifas
+    Categoria --> Sistema : Informar tarifas
+
+    Sistema -> Movimentacao : Calcular permanência e cobrança
+    Movimentacao --> Sistema : Retornar tempo e valor
+
+    Sistema --> Operador : Apresentar valor da saída
+    Operador --> Cliente : Informar valor a pagar
+    Cliente -> Operador : Realizar pagamento
+    Operador -> Sistema : Confirmar pagamento
+
+    Sistema -> BD : Iniciar transação
+    Sistema -> Pagamento : Registrar pagamento
+    Pagamento -> BD : Inserir pagamento
+
+    Sistema -> Movimentacao : Encerrar movimentação
+    Movimentacao -> BD : Registrar saída, minutos e valor
+
+    Sistema -> Vaga : Liberar vaga
+    Vaga -> BD : Alterar status para LIVRE
+
+    BD -> Auditoria : Registrar alteração da vaga
+    Auditoria -> BD : Salvar log de auditoria
+
+    Sistema -> BD : Confirmar transação
+    Sistema --> Operador : Saída confirmada
+    Operador --> Cliente : Liberar saída
+end
+
+@enduml

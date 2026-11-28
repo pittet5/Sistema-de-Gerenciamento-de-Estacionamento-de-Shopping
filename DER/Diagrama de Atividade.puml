@@ -1,0 +1,86 @@
+diagrama de atividade:
+
+@startuml
+title Parking Control - Diagrama de Atividades
+
+|Operador|
+start
+:Informar placa do veículo;
+
+|Sistema|
+:Consultar veículo cadastrado;
+
+if (Veículo cadastrado?) then (Sim)
+else (Não)
+  |Operador|
+  :Cadastrar cliente e veículo;
+  |Sistema|
+  :Salvar cadastro;
+endif
+
+:Consultar movimentação ativa;
+
+if (Veículo já está no estacionamento?) then (Sim)
+  :Impedir nova entrada;
+  stop
+else (Não)
+  :Consultar vagas disponíveis;
+endif
+
+if (Existe vaga LIVRE?) then (Sim)
+  :Selecionar vaga;
+else (Não)
+  :Informar indisponibilidade;
+  stop
+endif
+
+:Iniciar transação;
+:Bloquear e revalidar vaga;
+
+if (Vaga continua LIVRE?) then (Sim)
+  :Registrar entrada;
+  :Alterar vaga para OCUPADA;
+  :Registrar auditoria;
+  :Confirmar transação;
+else (Não)
+  :Desfazer transação;
+  :Informar indisponibilidade;
+  stop
+endif
+
+|Operador|
+:Informar placa para saída;
+
+|Sistema|
+:Consultar movimentação ativa;
+
+if (Movimentação encontrada?) then (Sim)
+  :Consultar tarifas da categoria;
+  :Calcular tempo de permanência;
+  :Calcular valor da cobrança;
+else (Não)
+  :Informar inconsistência;
+  stop
+endif
+
+if (Valor maior que zero?) then (Sim)
+  |Operador|
+  :Receber pagamento;
+  :Confirmar pagamento;
+  |Sistema|
+  :Registrar pagamento;
+else (Não)
+  |Sistema|
+  :Registrar isenção por carência;
+endif
+
+:Iniciar transação;
+:Registrar saída e valor;
+:Liberar vaga para LIVRE;
+:Registrar auditoria;
+:Confirmar transação;
+
+|Operador|
+:Liberar saída do veículo;
+stop
+@enduml
