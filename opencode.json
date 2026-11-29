@@ -8,7 +8,7 @@
       "git diff*": "allow",  
       "git log*": "allow",  
       "git push*": "deny",  
-      "docker compose down -v*": "deny"  
+      "docker compose down -v*": "deny"
     }  
   }  
 }  
