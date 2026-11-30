@@ -2,7 +2,7 @@ version: '3.8'
 
 services:
   postgres:
-    image: postgres:16
+    image: postgres:17
     container_name: parking-db
     environment:
       POSTGRES_DB: parking_control
@@ -13,12 +13,12 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./sql/init:/docker-entrypoint-initdb.d
-      - ./sql/migrations:/migrations
+      - ./postgresql:/docker-entrypoint-initdb.d
+      - ./procedures:/docker-entrypoint-initdb.d/procedures
     command:
       - postgres
       - -c
-      - shared_preload_libraries=pg_stat_statements,pg_stat_monitor
+      - shared_preload_libraries=pg_stat_statements,pg_stat_monitor,pg_cron
       - -c
       - pg_stat_statements.track=all
       - -c
@@ -62,6 +62,69 @@ services:
       - pgadmin_data:/var/lib/pgadmin
     depends_on:
       - postgres
+
+  testes:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.python
+    container_name: parking-testes
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: parking_control
+      PGUSER: parking_user
+      PGPASSWORD: parking_pass
+    volumes:
+      - ./tests:/tests
+      - ./python:/app
+      - ./scripts:/scripts
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: pytest /tests -v --tb=short
+    profiles:
+      - test
+
+  app-python:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.python
+    container_name: parking-app-python
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: parking_control
+      PGUSER: parking_user
+      PGPASSWORD: parking_pass
+    volumes:
+      - ./python:/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: python /app/estacionamento_app.py
+    profiles:
+      - app
+
+  performance:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.python
+    container_name: parking-performance
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: parking_control
+      PGUSER: parking_user
+      PGPASSWORD: parking_pass
+    volumes:
+      - ./performance:/performance
+      - ./scripts:/scripts
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: python /performance/medir.py
+    profiles:
+      - performance
 
 volumes:
   postgres_data:
