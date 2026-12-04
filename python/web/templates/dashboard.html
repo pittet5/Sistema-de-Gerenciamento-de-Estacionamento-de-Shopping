@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Painel{% endblock %}
+{% block content %}
+<header class="pagina__topo">
+  <h1>Pátio agora</h1>
+  <div class="acoes">
+    <a class="botao" href="{{ url_for('operacao.entrada') }}">Registrar entrada</a>
+    <a class="botao botao--sec" href="{{ url_for('operacao.saida') }}">Registrar saída</a>
+  </div>
+</header>
+
+<div class="filtros" data-grade-filtros>
+  <label>Setor
+    <select id="filtro-setor">
+      <option value="">Todos</option>
+      {% for s in setores %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+    </select>
+  </label>
+  <p class="dica">Toque numa vaga livre para registrar a entrada ou numa ocupada para dar a saída.</p>
+</div>
+
+<div id="grade" data-url="{{ url_for('main.grade') }}">{% include "_grade.html" %}</div>
+
+<section class="bloco">
+  <h2>Veículos no pátio ({{ ativas | length }})</h2>
+  {% if ativas %}
+  <div class="tabela-rolagem"><table>
+    <thead><tr><th>Placa</th><th>Vaga</th><th>Categoria</th><th>Entrada</th><th>Tempo</th><th class="num">Valor até agora</th></tr></thead>
+    <tbody>
+    {% for m in ativas %}
+      <tr>
+        <td><span class="placa">{{ m.placa }}</span></td>
+        <td>{{ m.vaga }}</td><td>{{ m.categoria }}</td>
+        <td>{{ m.entrada | datahora }}</td>
+        <td>{{ m.minutos_decorridos | duracao }}</td>
+        <td class="num">{{ m.valor_estimado | moeda }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <p class="vazio">Nenhum veículo no pátio. <a href="{{ url_for('operacao.entrada') }}">Registre a primeira entrada.</a></p>
+  {% endif %}
+</section>
+{% endblock %}

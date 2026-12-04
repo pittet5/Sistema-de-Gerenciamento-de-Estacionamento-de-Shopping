@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Registrar saída{% endblock %}
+{% block content %}
+<header class="pagina__topo"><h1>Registrar saída</h1></header>
+
+<form method="get" class="form form--linha" action="{{ url_for('operacao.saida') }}">
+  <div class="campo">
+    <label for="placa">Placa do veículo</label>
+    <input id="placa" name="placa" value="{{ placa }}" maxlength="8" autocomplete="off" autofocus class="entrada-placa" placeholder="ABC1D23">
+  </div>
+  <button class="botao botao--sec" type="submit">Buscar</button>
+</form>
+
+{% if ativa %}
+<section class="recibo recibo--previa" aria-labelledby="titulo-previa">
+  <h2 id="titulo-previa">Permanência de <span class="placa">{{ ativa.placa }}</span></h2>
+  <dl class="dados">
+    <div><dt>Vaga</dt><dd>{{ ativa.vaga }} · setor {{ ativa.setor }}</dd></div>
+    <div><dt>Categoria</dt><dd>{{ ativa.categoria }}</dd></div>
+    <div><dt>Cliente</dt><dd>{{ ativa.cliente }}</dd></div>
+    <div><dt>Entrada</dt><dd>{{ ativa.entrada | datahora }}</dd></div>
+    <div><dt>Tempo até agora</dt><dd>{{ ativa.minutos_decorridos | duracao }}</dd></div>
+    <div class="dados__destaque"><dt>Valor estimado</dt><dd>{{ ativa.valor_estimado | moeda }}</dd></div>
+  </dl>
+  <p class="dica">Estimativa com carência de 15 minutos, primeira hora e frações de 30 minutos. O valor final é calculado pelo banco ao confirmar.</p>
+  <form method="post" class="form form--linha" action="{{ url_for('operacao.saida') }}">
+    {{ csrf_field() }}
+    <input type="hidden" name="movimentacao_id" value="{{ ativa.movimentacao_id }}">
+    <input type="hidden" name="placa" value="{{ ativa.placa }}">
+    <div class="campo">
+      <label for="operador_id">Operador</label>
+      <select id="operador_id" name="operador_id" required data-lembrar="operador">
+        <option value="">Selecione</option>
+        {% for o in operadores %}<option value="{{ o.operador_id }}">{{ o.nome }}</option>{% endfor %}
+      </select>
+    </div>
+    <button class="botao" type="submit">Confirmar saída</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="bloco">
+  <h2>No pátio agora ({{ ativas | length }})</h2>
+  {% if ativas %}
+  <div class="tabela-rolagem"><table>
+    <thead><tr><th>Placa</th><th>Vaga</th><th>Tempo</th><th class="num">Estimado</th><th></th></tr></thead>
+    <tbody>
+    {% for m in ativas %}
+      <tr><td><span class="placa">{{ m.placa }}</span></td><td>{{ m.vaga }}</td>
+          <td>{{ m.minutos_decorridos | duracao }}</td><td class="num">{{ m.valor_estimado | moeda }}</td>
+          <td class="num"><a href="{{ url_for('operacao.saida', placa=m.placa) }}">Dar saída</a></td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="vazio">Nenhum veículo no pátio.</p>{% endif %}
+</section>
+{% endblock %}

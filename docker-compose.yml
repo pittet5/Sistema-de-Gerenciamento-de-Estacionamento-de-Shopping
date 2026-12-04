@@ -126,6 +126,29 @@ services:
     profiles:
       - performance
 
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.python
+    container_name: parking-web
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: parking_control
+      PGUSER: parking_user
+      PGPASSWORD: parking_pass
+      SECRET_KEY: ${SECRET_KEY:-chave-de-laboratorio-troque}
+    volumes:
+      - ./python:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: gunicorn --bind 0.0.0.0:8000 --workers 2 parking_control.web:create_app
+    profiles:
+      - web
+
 volumes:
   postgres_data:
   pgadmin_data:

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Clientes{% endblock %}
+{% block content %}
+<header class="pagina__topo"><h1>Clientes</h1></header>
+<form method="post" class="form form--linha">
+  {{ csrf_field() }}
+  <div class="campo"><label for="nome">Nome</label><input id="nome" name="nome" required></div>
+  <div class="campo"><label for="documento">Documento</label><input id="documento" name="documento" required></div>
+  <button class="botao" type="submit">Cadastrar cliente</button>
+</form>
+{% if clientes %}
+<div class="tabela-rolagem"><table>
+  <thead><tr><th>Nome</th><th>Documento</th><th class="num">Veículos</th></tr></thead>
+  <tbody>{% for c in clientes %}<tr><td>{{ c.nome }}</td><td>{{ c.documento }}</td><td class="num">{{ c.veiculos }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="vazio">Nenhum cliente cadastrado.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Movimentação {{ mov.movimentacao_id }}{% endblock %}
+{% block content %}
+{% set encerrada = mov.saida is not none %}
+<header class="pagina__topo">
+  <h1>{{ 'Comprovante de saída' if encerrada else 'Ticket de entrada' }}</h1>
+  <div class="acoes">
+    <button type="button" class="botao botao--sec" data-imprimir>Imprimir</button>
+    <a class="botao" href="{{ url_for('main.dashboard') }}">Voltar ao painel</a>
+  </div>
+</header>
+<section class="recibo">
+  {% if not encerrada %}
+  <p class="ticket__vaga"><span>Vaga</span> {{ mov.vaga }}</p>
+  {% endif %}
+  <dl class="dados">
+    <div><dt>Placa</dt><dd><span class="placa">{{ mov.placa }}</span></dd></div>
+    <div><dt>Cliente</dt><dd>{{ mov.cliente }}{% if mov.modelo %} · {{ mov.modelo }}{% endif %}{% if mov.cor %} {{ mov.cor }}{% endif %}</dd></div>
+    <div><dt>Vaga</dt><dd>{{ mov.vaga }} · setor {{ mov.setor }} · {{ mov.categoria }}</dd></div>
+    <div><dt>Entrada</dt><dd>{{ mov.entrada | datahora }}</dd></div>
+    {% if encerrada %}
+    <div><dt>Saída</dt><dd>{{ mov.saida | datahora }}</dd></div>
+    <div><dt>Permanência</dt><dd>{{ mov.minutos | duracao }}</dd></div>
+    <div class="dados__destaque"><dt>Total cobrado</dt><dd>{{ mov.valor | moeda }}{% if mov.valor == 0 %} <small>(isento pela carência)</small>{% endif %}</dd></div>
+    {% else %}
+    <div><dt>Tarifa</dt><dd>1ª hora {{ mov.valor_primeira_hora | moeda }} · fração de 30 min {{ mov.valor_fracao_30min | moeda }}</dd></div>
+    <div><dt>Isenção</dt><dd>Até 15 minutos</dd></div>
+    {% endif %}
+    {% if mov.equipe %}
+    <div><dt>Operadores</dt><dd>{% for e in mov.equipe %}{{ e.nome }} ({{ e.papel | lower }}){{ ', ' if not loop.last }}{% endfor %}</dd></div>
+    {% endif %}
+  </dl>
+  {% if not encerrada %}
+  <p><a class="botao" href="{{ url_for('operacao.saida', placa=mov.placa) }}">Registrar saída deste veículo</a></p>
+  {% endif %}
+</section>
+{% endblock %}
