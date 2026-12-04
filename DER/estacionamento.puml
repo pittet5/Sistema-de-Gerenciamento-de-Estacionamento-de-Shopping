@@ -1,0 +1,319 @@
+@startuml
+title Parking Control - Diagrama Unificado (Classes + Sequência + Atividades)
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+skinparam sequenceArrowThickness 2
+skinparam activityBorderThickness 1
+hide empty methods
+
+' ==================== CLASSES ====================
+package "Domínio" {
+  class CLIENTE {
+    +cliente_id: BIGINT <<PK>>
+    +tenant_id: BIGINT <<FK>>
+    +nome: VARCHAR(255)
+    +documento: VARCHAR(20) <<UK>>
+    +telefone: VARCHAR(20)
+    +email: VARCHAR(255)
+    +criado_em: TIMESTAMPTZ
+    +atualizado_em: TIMESTAMPTZ
+  }
+
+  class VEICULO {
+    +veiculo_id: BIGINT <<PK>>
+    +tenant_id: BIGINT <<FK>>
+    +cliente_id: BIGINT <<FK>>
+    +placa: VARCHAR(10) <<UK>>
+    +modelo: VARCHAR(100)
+    +cor: VARCHAR(50)
+    +criado_em: TIMESTAMPTZ
+    +atualizado_em: TIMESTAMPTZ
+  }
+
+  class CATEGORIA_VAGA {
+    +categoria_id: BIGINT <<PK>>
+    +tenant_id: BIGINT <<FK>>
+    +descricao: VARCHAR(100)
+    +valor_primeira_hora: NUMERIC(10,2)
+    +valor_fracao_30min: NUMERIC(10,2)
+    +ativo: BOOLEAN
+    +criado_em: TIMESTAMPTZ
+    +atualizado_em: TIMESTAMPTZ
+  }
+
+  class VAGA {
+    +vaga_id: BIGINT <<PK>>
+    +tenant_id: BIGINT <<FK>>
+    +categoria_id: BIGINT <<FK>>
+    +codigo: VARCHAR(20) <<UK>>
+    +setor: VARCHAR(50)
+    +status: status_vaga
+    +criado_em: TIMESTAMPTZ
+    +atualizado_em: TIMESTAMPTZ
+  }
+
+  class OPERADOR {
+    +operador_id: BIGINT <<PK>>
+    +tenant_id: BIGINT <<FK>>
+    +nome: VARCHAR(255)
+    +identificacao_acesso: VARCHAR(100) <<UK>>
+    +senha_hash: VARCHAR(255)
+    +ativo: BOOLEAN
+    +deleted_at: TIMESTAMPTZ
+    +criado_em: TIMESTAMPTZ
+    +atualizado_em: TIMESTAMPTZ
+  }
+
+  class MOVIMENTACAO {
+    +movimentacao_id: UUID <<PK>>
+    +tenant_id: BIGINT <<FK>>
+    +veiculo_id: BIGINT <<FK>>
+    +vaga_id: BIGINT <<FK>>
+    +entrada: TIMESTAMPTZ
+    +saida: TIMESTAMPTZ [0..1]
+    +minutos_permanencia: INTEGER [0..1]
+    +valor_cobrado: NUMERIC(10,2) [0..1]
+    +criado_em: TIMESTAMPTZ
+    +atualizado_em: TIMESTAMPTZ
+  }
+
+  class MOVIMENTACAO_OPERADOR {
+    +movimentacao_id: UUID <<PK,FK>>
+    +operador_id: BIGINT <<PK,FK>>
+    +papel: papel_operacional
+    +tenant_id: BIGINT <<FK>>
+    +criado_em: TIMESTAMPTZ
+  }
+
+  class PAGAMENTO {
+    +pagamento_id: BIGINT <<PK>>
+    +tenant_id: BIGINT <<FK>>
+    +movimentacao_id: UUID <<FK,UK>>
+    +valor: NUMERIC(10,2)
+    +data_pagamento: TIMESTAMPTZ
+    +metodo_pagamento: VARCHAR(50)
+    +deleted_at: TIMESTAMPTZ
+    +criado_em: TIMESTAMPTZ
+    +atualizado_em: TIMESTAMPTZ
+  }
+
+  class LOG_AUDITORIA_VAGA {
+    +log_id: BIGINT <<PK>>
+    +tenant_id: BIGINT <<FK>>
+    +vaga_id: BIGINT <<FK>>
+    +status_anterior: status_vaga
+    +status_novo: status_vaga
+    +data_alteracao: TIMESTAMPTZ
+    +operador_id: BIGINT <<FK>>
+  }
+
+  class LOG_AUDITORIA_VAGA_ARCHIVE {
+    +log_id: BIGINT <<PK>>
+    +tenant_id: BIGINT <<FK>>
+    +vaga_id: BIGINT <<FK>>
+    +status_anterior: status_vaga
+    +status_novo: status_vaga
+    +data_alteracao: TIMESTAMPTZ
+    +operador_id: BIGINT <<FK>>
+  }
+
+  class TENANT {
+    +tenant_id: BIGSERIAL <<PK>>
+    +nome: VARCHAR(255)
+    +cnpj: VARCHAR(18) <<UK>>
+    +ativo: BOOLEAN
+    +criado_em: TIMESTAMPTZ
+    +atualizado_em: TIMESTAMPTZ
+  }
+}
+
+enum status_vaga {
+  LIVRE
+  OCUPADA
+  BLOQUEADA
+}
+
+enum papel_operacional {
+  ENTRADA
+  SAIDA
+}
+
+' Relacionamentos
+TENANT "1" -- "0..*" CLIENTE : tenant_id
+TENANT "1" -- "0..*" VEICULO : tenant_id
+TENANT "1" -- "0..*" CATEGORIA_VAGA : tenant_id
+TENANT "1" -- "0..*" VAGA : tenant_id
+TENANT "1" -- "0..*" OPERADOR : tenant_id
+TENANT "1" -- "0..*" MOVIMENTACAO : tenant_id
+TENANT "1" -- "0..*" MOVIMENTACAO_OPERADOR : tenant_id
+TENANT "1" -- "0..*" PAGAMENTO : tenant_id
+TENANT "1" -- "0..*" LOG_AUDITORIA_VAGA : tenant_id
+TENANT "1" -- "0..*" LOG_AUDITORIA_VAGA_ARCHIVE : tenant_id
+
+CLIENTE "1" -- "0..*" VEICULO : cliente_id
+CATEGORIA_VAGA "1" -- "0..*" VAGA : categoria_id
+VEICULO "1" -- "0..*" MOVIMENTACAO : veiculo_id
+VAGA "1" -- "0..*" MOVIMENTACAO : vaga_id
+
+MOVIMENTACAO "1" -- "0..*" MOVIMENTACAO_OPERADOR : movimentacao_id
+OPERADOR "1" -- "0..*" MOVIMENTACAO_OPERADOR : operador_id
+
+MOVIMENTACAO "1" -- "0..1" PAGAMENTO : movimentacao_id
+VAGA "1" -- "0..*" LOG_AUDITORIA_VAGA : vaga_id
+OPERADOR "1" -- "0..*" LOG_AUDITORIA_VAGA : operador_id
+
+VAGA ..> status_vaga
+LOG_AUDITORIA_VAGA ..> status_vaga
+MOVIMENTACAO_OPERADOR ..> papel_operacional
+
+note right of MOVIMENTACAO
+  Particionada por ano (entrada)
+  Índices: veiculo+entrada, vaga+entrada, ativa(veiculo)
+  Constraints únicas parciais:
+  - uq_vaga_ativa (vaga_id WHERE saida IS NULL)
+  - uq_veiculo_ativo (veiculo_id WHERE saida IS NULL)
+end note
+
+note bottom of OPERADOR
+  Soft delete: deleted_at set on DELETE
+  RLS policy excludes deleted_at IS NOT NULL
+  Admin can see all via app.is_admin
+end note
+
+note bottom of PAGAMENTO
+  Soft delete: deleted_at set on DELETE
+  Unique on movimentacao_id
+end note
+
+' ==================== SEQUÊNCIA (compacta) ====================
+package "Sequência: Entrada" {
+  actor Cliente
+  actor Operador
+  boundary "Sistema" as Sys
+  database "BD" as BD
+
+  Cliente -> Operador : Solicita entrada
+  Operador -> Sys : Informa placa
+  Sys -> BD : SELECT veiculo WHERE placa
+  alt Não cadastrado
+    Sys --> Operador : Solicita cadastro
+    Operador -> Sys : Cadastra cliente+veiculo
+    Sys -> BD : INSERT cliente, veiculo
+  else Cadastrado
+    BD --> Sys : Retorna veiculo_id
+  end
+  Sys -> BD : SELECT * FROM movimentacao WHERE veiculo_id AND saida IS NULL
+  alt Ativo
+    BD --> Sys : Movimentação ativa
+    Sys --> Operador : Bloqueia entrada
+  else Livre
+    Sys -> BD : SELECT vaga LIVRE FOR UPDATE SKIP LOCKED
+    alt Sem vaga
+      BD --> Sys : Indisponível
+    else Vaga OK
+      Sys -> BD : BEGIN
+      Sys -> BD : CALL registrar_entrada(veiculo, vaga, operador)
+      BD -> BD : INSERT movimentacao, movimentacao_operador
+      BD -> BD : UPDATE vaga SET status=OCUPADA
+      BD -> BD : INSERT log_auditoria_vaga
+      Sys -> BD : COMMIT
+      Sys --> Operador : Confirma vaga
+    end
+  end
+}
+
+package "Sequência: Saída" {
+  Cliente -> Operador : Solicita saída
+  Operador -> Sys : Informa placa
+  Sys -> BD : SELECT movimentacao ativa
+  alt Não encontrada
+    Sys --> Operador : Erro
+  else Encontrada
+    Sys -> BD : SELECT tarifas da categoria
+    Sys -> Sys : Calcula permanência e valor (RN01, RN02)
+    Sys --> Operador : Apresenta valor
+    Operador --> Cliente : Informa valor
+    Cliente -> Operador : Pagamento
+    Operador -> Sys : Confirma pagamento
+    Sys -> BD : BEGIN
+    Sys -> BD : INSERT pagamento (se valor > 0)
+    Sys -> BD : CALL registrar_saida(mov, operador)
+    BD -> BD : UPDATE movimentacao (saida, minutos, valor)
+    BD -> BD : UPDATE vaga SET status=LIVRE
+    BD -> BD : INSERT log_auditoria_vaga
+    Sys -> BD : COMMIT
+    Sys --> Operador : Saída confirmada
+  end
+}
+
+' ==================== ATIVIDADES (compacta) ====================
+package "Atividades: Entrada" {
+  |Operador|
+  start
+  :Informar placa;
+  |Sistema|
+  :Consultar veículo;
+  if (Cadastrado?) then (Não)
+    |Operador|
+    :Cadastrar cliente+veículo;
+    |Sistema|
+    :Salvar;
+  endif
+  :Consultar mov. ativa;
+  if (Ativa?) then (Sim)
+    :Bloquear entrada;
+    stop
+  else (Não)
+    :Buscar vaga LIVRE;
+    if (Existe?) then (Não)
+      :Indisponível;
+      stop
+    else (Sim)
+      :Iniciar transação;
+      :Bloquear vaga (FOR UPDATE);
+      if (Ainda LIVRE?) then (Não)
+        :Rollback; :Indisponível; stop
+      else (Sim)
+        :CALL registrar_entrada;
+        :UPDATE vaga OCUPADA;
+        :INSERT log_auditoria;
+        :COMMIT;
+      endif
+    endif
+  endif
+  stop
+}
+
+package "Atividades: Saída" {
+  |Operador|
+  start
+  :Informar placa saída;
+  |Sistema|
+  :Consultar mov. ativa;
+  if (Encontrada?) then (Não)
+    :Erro; stop
+  else (Sim)
+    :Consultar tarifas;
+    :Calcular tempo;
+    :Calcular valor (RN01, RN02);
+    if (Valor > 0?) then (Sim)
+      |Operador|
+      :Receber pagamento;
+      |Sistema|
+      :INSERT pagamento;
+    else (Não)
+      :Isenção carência;
+    endif
+    :Iniciar transação;
+    :CALL registrar_saida;
+    :UPDATE vaga LIVRE;
+    :INSERT log_auditoria;
+    :COMMIT;
+    |Operador|
+    :Liberar saída;
+  endif
+  stop
+}
+
+@enduml

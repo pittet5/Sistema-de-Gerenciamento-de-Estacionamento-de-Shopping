@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Relatórios{% endblock %}
+{% block content %}
+<header class="pagina__topo"><h1>Relatórios</h1></header>
+
+<section class="bloco">
+  <h2>Ocupação por setor</h2>
+  {% for s in ocupacao_setor %}
+  <div class="barra">
+    <span class="barra__rotulo">Setor {{ s.setor }}</span>
+    <span class="barra__trilho"><span class="barra__valor" style="width: {{ s.pct }}%"></span></span>
+    <span class="barra__texto">{{ s.ocupadas }}/{{ s.total }} · {{ s.pct }}%{% if s.bloqueadas %} · {{ s.bloqueadas }} bloqueadas{% endif %}</span>
+  </div>
+  {% else %}<p class="vazio">Sem vagas cadastradas.</p>{% endfor %}
+</section>
+
+<section class="bloco">
+  <h2>Receita dos últimos 30 dias</h2>
+  {% if receita_diaria %}
+  <div class="tabela-rolagem"><table>
+    <thead><tr><th>Dia</th><th class="num">Saídas</th><th class="num">Receita</th><th class="num">Acumulado</th></tr></thead>
+    <tbody>{% for d in receita_diaria %}<tr><td>{{ d.dia.strftime('%d/%m/%Y') }}</td><td class="num">{{ d.saidas }}</td><td class="num">{{ d.receita | moeda }}</td><td class="num">{{ d.acumulado | moeda }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vazio">Nenhuma saída nos últimos 30 dias.</p>{% endif %}
+  {% if isencao and isencao.total %}
+  <p class="texto">{{ isencao.isentas }} de {{ isencao.total }} saídas ficaram isentas pela carência de 15 minutos.</p>
+  {% endif %}
+</section>
+
+<section class="bloco">
+  <h2>Permanência e receita por categoria</h2>
+  {% if permanencia_categoria %}
+  <div class="tabela-rolagem"><table>
+    <thead><tr><th>Categoria</th><th class="num">Saídas</th><th class="num">Média</th><th class="num">Maior</th><th class="num">Receita</th></tr></thead>
+    <tbody>{% for c in permanencia_categoria %}<tr><td>{{ c.descricao }}</td><td class="num">{{ c.saidas }}</td><td class="num">{{ c.media_min | duracao }}</td><td class="num">{{ c.max_min | duracao }}</td><td class="num">{{ c.receita | moeda }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vazio">Sem saídas registradas.</p>{% endif %}
+</section>
+
+<section class="bloco">
+  <h2>Horário de entrada</h2>
+  {% for h in horario_pico %}
+  <div class="barra">
+    <span class="barra__rotulo">{{ '%02d' % h.hora }}h</span>
+    <span class="barra__trilho"><span class="barra__valor" style="width: {{ (h.entradas * 100 / pico) | round(0) | int }}%"></span></span>
+    <span class="barra__texto">{{ h.entradas }}</span>
+  </div>
+  {% else %}<p class="vazio">Sem entradas registradas.</p>{% endfor %}
+</section>
+
+<section class="bloco">
+  <h2>Veículos que mais voltam</h2>
+  {% if ranking_veiculos %}
+  <div class="tabela-rolagem"><table>
+    <thead><tr><th>Posição</th><th>Placa</th><th>Modelo</th><th class="num">Visitas</th></tr></thead>
+    <tbody>{% for v in ranking_veiculos %}<tr><td>{{ v.posicao }}º</td><td><span class="placa">{{ v.placa }}</span></td><td>{{ v.modelo or '—' }}</td><td class="num">{{ v.visitas }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vazio">Sem movimentações.</p>{% endif %}
+</section>
+
+<section class="bloco">
+  <h2>Vagas sem uso nos últimos 30 dias</h2>
+  {% if vagas_sem_uso %}
+  <p class="chips">{% for v in vagas_sem_uso %}<span class="selo">{{ v.setor }} · {{ v.codigo }}</span> {% endfor %}</p>
+  {% else %}<p class="vazio">Todas as vagas foram usadas.</p>{% endif %}
+</section>
+
+<section class="bloco">
+  <h2>Últimas mudanças de status das vagas</h2>
+  {% if auditoria %}
+  <div class="tabela-rolagem"><table>
+    <thead><tr><th>Quando</th><th>Vaga</th><th>De</th><th>Para</th></tr></thead>
+    <tbody>{% for a in auditoria %}<tr><td>{{ a.data_alteracao | datahora('%d/%m/%Y %H:%M:%S') }}</td><td>{{ a.codigo }}</td><td>{{ a.status_anterior | capitalize if a.status_anterior else '—' }}</td><td>{{ a.status_novo | capitalize }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="vazio">Nenhuma mudança registrada pelo trigger.</p>{% endif %}
+</section>
+{% endblock %}

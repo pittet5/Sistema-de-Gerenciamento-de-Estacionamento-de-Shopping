@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Registrar entrada{% endblock %}
+{% block content %}
+<header class="pagina__topo"><h1>Registrar entrada</h1></header>
+<p class="texto">O cliente recebe uma vaga livre na hora da entrada. Não há reserva antecipada.</p>
+
+<form method="post" class="form form--larga" id="form-entrada" novalidate>
+  {{ csrf_field() }}
+  <div class="campo">
+    <label for="placa">Placa do veículo</label>
+    <input id="placa" name="placa" value="{{ form.get('placa', '') }}" maxlength="8" autocomplete="off"
+           autofocus required class="entrada-placa" placeholder="ABC1D23" data-lookup-url="{{ url_for('main.api_veiculo') }}">
+    <p class="campo__ajuda" id="placa-status" aria-live="polite"></p>
+  </div>
+
+  <fieldset id="novo-veiculo" class="grupo" hidden>
+    <legend>Veículo novo: dados do cliente</legend>
+    <div class="grade-campos">
+      <div class="campo"><label for="nome">Nome do cliente</label><input id="nome" name="nome" value="{{ form.get('nome', '') }}"></div>
+      <div class="campo"><label for="documento">Documento</label><input id="documento" name="documento" value="{{ form.get('documento', '') }}"></div>
+      <div class="campo"><label for="modelo">Modelo</label><input id="modelo" name="modelo" value="{{ form.get('modelo', '') }}"></div>
+      <div class="campo"><label for="cor">Cor</label><input id="cor" name="cor" value="{{ form.get('cor', '') }}"></div>
+    </div>
+  </fieldset>
+
+  <div class="grade-campos">
+    <div class="campo">
+      <label for="categoria_id">Categoria (vaga automática)</label>
+      <select id="categoria_id" name="categoria_id">
+        <option value="">Escolher vaga específica</option>
+        {% for c in categorias %}
+        <option value="{{ c.categoria_id }}" {{ 'disabled' if c.livres == 0 }}
+          {{ 'selected' if form.get('categoria_id') == c.categoria_id | string }}>
+          {{ c.descricao }} · {{ c.livres }} livres · 1ª hora {{ c.valor_primeira_hora | moeda }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="campo">
+      <label for="vaga_id">Vaga específica</label>
+      <select id="vaga_id" name="vaga_id">
+        <option value="">Automática pela categoria</option>
+        {% for categoria, vagas in vagas_livres | groupby('categoria') %}
+        <optgroup label="{{ categoria }}">
+          {% for v in vagas %}
+          <option value="{{ v.vaga_id }}" {{ 'selected' if form.get('vaga_id') == v.vaga_id | string }}>{{ v.setor }} · {{ v.codigo }}</option>
+          {% endfor %}
+        </optgroup>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="campo">
+      <label for="operador_id">Operador</label>
+      <select id="operador_id" name="operador_id" required data-lembrar="operador">
+        <option value="">Selecione</option>
+        {% for o in operadores %}
+        <option value="{{ o.operador_id }}" {{ 'selected' if form.get('operador_id') == o.operador_id | string }}>{{ o.nome }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  <div class="acoes"><button class="botao" type="submit">Registrar entrada</button></div>
+</form>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/entrada.js') }}"></script>{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Categorias{% endblock %}
+{% block content %}
+<header class="pagina__topo"><h1>Categorias de vaga</h1></header>
+<p class="texto">Tarifas aplicadas na saída: até 15 minutos grátis; depois, o valor da primeira hora mais frações de 30 minutos, com teto de diária após 12 horas.</p>
+{% if categorias %}
+<div class="tabela-rolagem"><table>
+  <thead><tr><th>Categoria</th><th class="num">Primeira hora</th><th class="num">Cada 30 min</th><th class="num">Livres</th><th class="num">Total</th></tr></thead>
+  <tbody>{% for c in categorias %}
+    <tr><td>{{ c.descricao }}</td><td class="num">{{ c.valor_primeira_hora | moeda }}</td><td class="num">{{ c.valor_fracao_30min | moeda }}</td>
+        <td class="num">{{ c.livres }}</td><td class="num">{{ c.total }}</td></tr>
+  {% endfor %}</tbody>
+</table></div>
+{% else %}<p class="vazio">Nenhuma categoria cadastrada.</p>{% endif %}
+{% endblock %}

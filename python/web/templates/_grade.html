@@ -1,0 +1,27 @@
+<div class="resumo" id="resumo" data-total="{{ resumo.total }}">
+  <button type="button" class="resumo__item resumo__item--livre" data-status="LIVRE"><strong>{{ resumo.livres }}</strong> livres</button>
+  <button type="button" class="resumo__item resumo__item--ocupada" data-status="OCUPADA"><strong>{{ resumo.ocupadas }}</strong> ocupadas</button>
+  <button type="button" class="resumo__item resumo__item--bloqueada" data-status="BLOQUEADA"><strong>{{ resumo.bloqueadas }}</strong> bloqueadas</button>
+  <span class="resumo__taxa">{{ ((resumo.ocupadas * 100 / resumo.total) | round(0) | int) if resumo.total else 0 }}% de ocupação</span>
+</div>
+{% for setor, itens in vagas | groupby('setor') %}
+<section class="setor" data-setor="{{ setor }}">
+  <h2 class="setor__titulo">Setor {{ setor }}
+    <span>{{ itens | selectattr('status', 'equalto', 'OCUPADA') | list | length }} de {{ itens | length }} ocupadas</span>
+  </h2>
+  <div class="baias">
+    {% for v in itens %}
+    {% if v.status == 'LIVRE' %}{% set destino = url_for('operacao.entrada', vaga_id=v.vaga_id) %}
+    {% elif v.status == 'OCUPADA' %}{% set destino = url_for('operacao.saida', placa=v.placa) %}
+    {% else %}{% set destino = url_for('main.vagas', setor=v.setor, status='BLOQUEADA') %}{% endif %}
+    <a class="baia baia--{{ v.status | lower }}" data-status="{{ v.status }}" href="{{ destino }}"
+       title="{{ v.codigo }} · {{ v.categoria }}{% if v.placa %} · {{ v.placa }} desde {{ v.entrada | datahora('%H:%M') }}{% endif %}">
+      <span class="baia__codigo">{{ v.codigo }}</span>
+      {% if v.placa %}<span class="baia__placa">{{ v.placa }}</span>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% else %}
+<p class="vazio">Nenhuma vaga cadastrada.</p>
+{% endfor %}

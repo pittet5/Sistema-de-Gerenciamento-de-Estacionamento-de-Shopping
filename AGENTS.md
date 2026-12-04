@@ -27,38 +27,12 @@ Follow DespensaViva structure (class32/a3-despensaviva) adapted for PostgreSQL-o
 - der/ (puml, mmd, png)
 - docker-compose.yml (postgres, testes, app-python profiles)
 
-## Phase 1 Status: COMPLETE
-- postgresql/ renamed, 03_consultas.sql created (10 queries)
-- docker-compose.yml updated with testes, app-python, performance profiles
-- docker/init-postgresql.sh, Dockerfile.python created
-- python/requirements.txt created
+## Phase 1-5 Status: ALL COMPLETE
+- **Phase 1 (Database)**: postgresql/ (01_ddl, 02_inserts, 03_consultas, 04_indices), procedures/, docker-compose.yml (4 profiles), docker/init-postgresql.sh, Dockerfile.python
+- **Phase 2 (Tests)**: 9 pytest files (conftest, test_ddl, test_dados, test_procedures RN01-05, test_triggers, test_consultas, test_indices, test_concorrencia, test_app_python)
+- **Phase 3 (Python App)**: estacionamento_app.py (4 CLI funcs + SAVEPOINT/Decimal/pool), full web app in python/web/ (Flask, templates, static)
+- **Phase 4 (Perf/Mutation)**: performance/carga.sql (200k movs, 50k veics), medir.py (10Q×100, EXPLAIN ANALYZE), scripts/mutacao.py (7 mutants, killed/survived report)
+- **Phase 5 (Docs/DER)**: README.md, CHANGELOG.md, der/estacionamento.puml, der/estacionamento.mmd ⚠️ **PENDING: der/estacionamento.png**
 
-## NEXT PHASES (in order)
-
-### Phase 2: Tests (tests/)
-- conftest.py (db_connection fixture)
-- test_ddl.py (8 tables, constraints, RLS, partitions)
-- test_dados.py (seed counts, FK integrity)
-- test_procedures.py (RN01-RN05: carência, cobrança, vaga única, veículo único, bloqueada)
-- test_triggers.py (updated_at, tenant_id, soft_delete, audit)
-- test_consultas.py (10 queries return expected)
-- test_indices.py (10 indexes exist)
-- test_concorrencia.py (2 sessions: same vaga + same veículo)
-- test_app_python.py (app flow, Decimal, SAVEPOINT)
-
-### Phase 3: Python App (python/estacionamento_app.py)
-- registrar_entrada(placa, vaga_codigo)
-- registrar_saida(placa) → calcula valor (RN01, RN02)
-- listar_vagas_livres(categoria_id?)
-- relatorio_faturamento(inicio, fim)
-- Uses Decimal, SAVEPOINT per call, psycopg3 pool
-
-### Phase 4: Performance & Mutation
-- performance/carga.sql (200k movs, 50k veículos)
-- performance/medir.py (10 queries ×100, EXPLAIN ANALYZE before/after indexes)
-- scripts/mutacao.py (inject defects, re-run tests, report killed/survived)
-
-### Phase 5: Documentation & DER
-- der/estacionamento.puml + .mmd + .png (unified from 3 diagrams)
-- README.md (full: como rodar, domínio RN01-05, DER, estrutura, testes, performance, IA)
-- CHANGELOG.md (initial entry)
+## NEXT ACTION (optional)
+- Generate unified PNG: `java -jar plantuml.jar der/estacionamento.puml` or `mmdc -i der/estacionamento.mmd -o der/estacionamento.png`

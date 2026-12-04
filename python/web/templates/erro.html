@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Erro {{ codigo }}{% endblock %}
+{% block content %}
+<header class="pagina__topo"><h1>{{ "Página não encontrada" if codigo == 404 else "Não foi possível concluir" }}</h1></header>
+<p class="texto">{{ mensagem }}</p>
+<p><a class="botao" href="{{ url_for('main.dashboard') }}">Voltar ao painel</a></p>
+{% endblock %}

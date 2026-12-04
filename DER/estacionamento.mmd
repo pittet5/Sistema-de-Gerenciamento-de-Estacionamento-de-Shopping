@@ -1,0 +1,248 @@
+```mermaid
+erDiagram
+    TENANT ||--o{ CLIENTE : "tenant_id"
+    TENANT ||--o{ VEICULO : "tenant_id"
+    TENANT ||--o{ CATEGORIA_VAGA : "tenant_id"
+    TENANT ||--o{ VAGA : "tenant_id"
+    TENANT ||--o{ OPERADOR : "tenant_id"
+    TENANT ||--o{ MOVIMENTACAO : "tenant_id"
+    TENANT ||--o{ MOVIMENTACAO_OPERADOR : "tenant_id"
+    TENANT ||--o{ PAGAMENTO : "tenant_id"
+    TENANT ||--o{ LOG_AUDITORIA_VAGA : "tenant_id"
+    TENANT ||--o{ LOG_AUDITORIA_VAGA_ARCHIVE : "tenant_id"
+
+    CLIENTE ||--o{ VEICULO : "cliente_id"
+    CATEGORIA_VAGA ||--o{ VAGA : "categoria_id"
+    VEICULO ||--o{ MOVIMENTACAO : "veiculo_id"
+    VAGA ||--o{ MOVIMENTACAO : "vaga_id"
+    MOVIMENTACAO ||--o{ MOVIMENTACAO_OPERADOR : "movimentacao_id"
+    OPERADOR ||--o{ MOVIMENTACAO_OPERADOR : "operador_id"
+    MOVIMENTACAO ||--o| PAGAMENTO : "movimentacao_id"
+    VAGA ||--o{ LOG_AUDITORIA_VAGA : "vaga_id"
+    OPERADOR ||--o{ LOG_AUDITORIA_VAGA : "operador_id"
+
+    TENANT {
+        BIGSERIAL tenant_id PK
+        VARCHAR nome
+        VARCHAR cnpj UK
+        BOOLEAN ativo
+        TIMESTAMPTZ criado_em
+        TIMESTAMPTZ atualizado_em
+    }
+
+    CLIENTE {
+        BIGSERIAL cliente_id PK
+        BIGINT tenant_id FK
+        VARCHAR nome
+        VARCHAR documento UK
+        VARCHAR telefone
+        VARCHAR email
+        TIMESTAMPTZ criado_em
+        TIMESTAMPTZ atualizado_em
+    }
+
+    VEICULO {
+        BIGSERIAL veiculo_id PK
+        BIGINT tenant_id FK
+        BIGINT cliente_id FK
+        VARCHAR placa UK
+        VARCHAR modelo
+        VARCHAR cor
+        TIMESTAMPTZ criado_em
+        TIMESTAMPTZ atualizado_em
+    }
+
+    CATEGORIA_VAGA {
+        BIGSERIAL categoria_id PK
+        BIGINT tenant_id FK
+        VARCHAR descricao
+        NUMERIC valor_primeira_hora
+        NUMERIC valor_fracao_30min
+        BOOLEAN ativo
+        TIMESTAMPTZ criado_em
+        TIMESTAMPTZ atualizado_em
+    }
+
+    VAGA {
+        BIGSERIAL vaga_id PK
+        BIGINT tenant_id FK
+        BIGINT categoria_id FK
+        VARCHAR codigo UK
+        VARCHAR setor
+        status_vaga status
+        TIMESTAMPTZ criado_em
+        TIMESTAMPTZ atualizado_em
+    }
+
+    OPERADOR {
+        BIGSERIAL operador_id PK
+        BIGINT tenant_id FK
+        VARCHAR nome
+        VARCHAR identificacao_acesso UK
+        VARCHAR senha_hash
+        BOOLEAN ativo
+        TIMESTAMPTZ deleted_at
+        TIMESTAMPTZ criado_em
+        TIMESTAMPTZ atualizado_em
+    }
+
+    MOVIMENTACAO {
+        UUID movimentacao_id PK
+        BIGINT tenant_id FK
+        BIGINT veiculo_id FK
+        BIGINT vaga_id FK
+        TIMESTAMPTZ entrada
+        TIMESTAMPTZ saida
+        INTEGER minutos_permanencia
+        NUMERIC valor_cobrado
+        TIMESTAMPTZ criado_em
+        TIMESTAMPTZ atualizado_em
+    }
+
+    MOVIMENTACAO_OPERADOR {
+        UUID movimentacao_id PK,FK
+        BIGINT operador_id PK,FK
+        papel_operacional papel
+        BIGINT tenant_id FK
+        TIMESTAMPTZ criado_em
+    }
+
+    PAGAMENTO {
+        BIGSERIAL pagamento_id PK
+        BIGINT tenant_id FK
+        UUID movimentacao_id FK,UK
+        NUMERIC valor
+        TIMESTAMPTZ data_pagamento
+        VARCHAR metodo_pagamento
+        TIMESTAMPTZ deleted_at
+        TIMESTAMPTZ criado_em
+        TIMESTAMPTZ atualizado_em
+    }
+
+    LOG_AUDITORIA_VAGA {
+        BIGSERIAL log_id PK
+        BIGINT tenant_id FK
+        BIGINT vaga_id FK
+        status_vaga status_anterior
+        status_vaga status_novo
+        TIMESTAMPTZ data_alteracao
+        BIGINT operador_id FK
+    }
+
+    LOG_AUDITORIA_VAGA_ARCHIVE {
+        BIGSERIAL log_id PK
+        BIGINT tenant_id FK
+        BIGINT vaga_id FK
+        status_vaga status_anterior
+        status_vaga status_novo
+        TIMESTAMPTZ data_alteracao
+        BIGINT operador_id FK
+    }
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Cliente
+    actor Operador
+    participant Sys as Sistema
+    participant BD as Banco de Dados
+
+    Note over Cliente,BD: ENTRADA
+    Cliente->>Operador: Solicita entrada
+    Operador->>Sys: Informa placa
+    Sys->>BD: SELECT veiculo WHERE placa
+    alt Não cadastrado
+        Sys-->>Operador: Solicita cadastro
+        Operador->>Sys: Cadastra cliente+veículo
+        Sys->>BD: INSERT cliente, veiculo
+    else Cadastrado
+        BD-->>Sys: Retorna veiculo_id
+    end
+    Sys->>BD: SELECT * FROM movimentacao WHERE veiculo_id AND saida IS NULL
+    alt Ativo
+        BD-->>Sys: Movimentação ativa
+        Sys-->>Operador: Bloqueia entrada (RN04)
+    else Livre
+        Sys->>BD: SELECT vaga LIVRE FOR UPDATE SKIP LOCKED
+        alt Sem vaga
+            BD-->>Sys: Indisponível
+        else Vaga OK
+            Sys->>BD: BEGIN
+            Sys->>BD: CALL registrar_entrada(veiculo, vaga, operador)
+            BD->>BD: INSERT movimentacao, movimentacao_operador
+            BD->>BD: UPDATE vaga SET status=OCUPADA
+            BD->>BD: INSERT log_auditoria_vaga (RN05)
+            Sys->>BD: COMMIT
+            Sys-->>Operador: Confirma vaga
+        end
+    end
+
+    Note over Cliente,BD: SAÍDA
+    Cliente->>Operador: Solicita saída
+    Operador->>Sys: Informa placa
+    Sys->>BD: SELECT movimentacao ativa
+    alt Não encontrada
+        Sys-->>Operador: Erro
+    else Encontrada
+        Sys->>BD: SELECT tarifas da categoria
+        Sys->>Sys: Calcula permanência e valor (RN01, RN02)
+        Sys-->>Operador: Apresenta valor
+        Operador-->>Cliente: Informa valor
+        Cliente->>Operador: Pagamento
+        Operador->>Sys: Confirma pagamento
+        Sys->>BD: BEGIN
+        Sys->>BD: INSERT pagamento (se valor > 0)
+        Sys->>BD: CALL registrar_saida(mov, operador)
+        BD->>BD: UPDATE movimentacao (saida, minutos, valor)
+        BD->>BD: UPDATE vaga SET status=LIVRE
+        BD->>BD: INSERT log_auditoria_vaga
+        Sys->>BD: COMMIT
+        Sys-->>Operador: Saída confirmada
+    end
+```
+
+```mermaid
+flowchart TD
+    subgraph ENTRADA
+        A[Operador informa placa] --> B{Veículo\ncadastrado?}
+        B -->|Não| C[Cadastrar cliente+e veículo]
+        C --> D[Salvar no BD]
+        D --> E
+        B -->|Sim| E[Consultar movimentação\nativa]
+        E --> F{Movimentação\nativa existe?}
+        F -->|Sim| G[Bloquear entrada\nRN04]
+        F -->|Não| H[Buscar vaga LIVRE]
+        H --> I{Vaga\ndisponível?}
+        I -->|Não| J[Indisponível]
+        I -->|Sim| K[Iniciar transação]
+        K --> L[Bloquear vaga\nFOR UPDATE SKIP LOCKED]
+        L --> M{Vaga ainda\nLIVRE?}
+        M -->|Não| N[Rollback + Indisponível]
+        M -->|Sim| O[CALL registrar_entrada]
+        O --> P[UPDATE vaga OCUPADA]
+        P --> Q[INSERT log_auditoria_vaga]
+        Q --> R[COMMIT]
+        R --> S[Confirmar vaga ao operador]
+    end
+
+    subgraph SAÍDA
+        T[Operador informa placa saída] --> U[Consultar mov. ativa]
+        U --> V{Encontrada?}
+        V -->|Não| W[Erro]
+        V -->|Sim| X[Consultar tarifas\nda categoria]
+        X --> Y[Calcular tempo de\npermanência]
+        Y --> Z[Calcular valor\nRN01 + RN02]
+        Z --> AA{Valor > 0?}
+        AA -->|Sim| AB[Operador recebe\npagamento]
+        AB --> AC[INSERT pagamento]
+        AA -->|Não| AD[Isenção por carência]
+        AC --> AE[Iniciar transação]
+        AD --> AE
+        AE --> AF[CALL registrar_saida]
+        AF --> AG[UPDATE vaga LIVRE]
+        AG --> AH[INSERT log_auditoria_vaga]
+        AH --> AI[COMMIT]
+        AI --> AJ[Liberar saída]
+    end
+```

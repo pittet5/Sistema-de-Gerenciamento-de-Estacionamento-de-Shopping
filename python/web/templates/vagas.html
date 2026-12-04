@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Vagas{% endblock %}
+{% block content %}
+<header class="pagina__topo"><h1>Vagas</h1></header>
+<form method="get" class="form form--linha">
+  <div class="campo"><label for="setor">Setor</label>
+    <select id="setor" name="setor"><option value="">Todos</option>
+      {% for s in setores %}<option value="{{ s }}" {{ 'selected' if s == setor }}>{{ s }}</option>{% endfor %}
+    </select></div>
+  <div class="campo"><label for="status">Status</label>
+    <select id="status" name="status"><option value="">Todos</option>
+      {% for s in ['LIVRE','OCUPADA','BLOQUEADA'] %}<option value="{{ s }}" {{ 'selected' if s == status }}>{{ s | capitalize }}</option>{% endfor %}
+    </select></div>
+  <button class="botao botao--sec" type="submit">Filtrar</button>
+</form>
+<p class="texto">Bloqueie vagas em manutenção ou reservadas pela administração. Vagas bloqueadas não recebem entradas e o histórico é preservado.</p>
+{% if vagas %}
+<div class="tabela-rolagem"><table>
+  <thead><tr><th>Vaga</th><th>Setor</th><th>Categoria</th><th>Status</th><th>Veículo</th><th></th></tr></thead>
+  <tbody>
+  {% for v in vagas %}
+    <tr>
+      <td>{{ v.codigo }}</td><td>{{ v.setor }}</td><td>{{ v.categoria }}</td>
+      <td><span class="selo selo--{{ v.status | lower }}">{{ v.status | capitalize }}</span></td>
+      <td>{% if v.placa %}<span class="placa">{{ v.placa }}</span>{% else %}—{% endif %}</td>
+      <td class="num">
+        {% if v.status == 'LIVRE' %}
+        <form method="post" action="{{ url_for('main.alterar_status', vaga_id=v.vaga_id) }}" data-confirmar="Bloquear a vaga {{ v.codigo }}? Ela deixa de receber entradas.">
+          {{ csrf_field() }}<input type="hidden" name="novo_status" value="BLOQUEADA"><button class="botao botao--mini" type="submit">Bloquear</button>
+        </form>
+        {% elif v.status == 'BLOQUEADA' %}
+        <form method="post" action="{{ url_for('main.alterar_status', vaga_id=v.vaga_id) }}">
+          {{ csrf_field() }}<input type="hidden" name="novo_status" value="LIVRE"><button class="botao botao--mini botao--sec" type="submit">Liberar</button>
+        </form>
+        {% else %}<span class="dica">Libera na saída</span>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}<p class="vazio">Nenhuma vaga com esses filtros.</p>{% endif %}
+{% endblock %}
