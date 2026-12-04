@@ -16,33 +16,29 @@ services:
       - ./postgresql:/docker-entrypoint-initdb.d
       - ./procedures:/docker-entrypoint-initdb.d/procedures
     command:
-      - postgres
-      - -c
-      - shared_preload_libraries=pg_stat_statements,pg_stat_monitor,pg_cron
-      - -c
-      - pg_stat_statements.track=all
-      - -c
-      - pg_stat_monitor.pgsm_enable_query_plan=true
-      - -c
-      - pg_stat_monitor.pgsm_track_utility=true
-      - -c
-      - max_connections=200
-      - -c
-      - work_mem=16MB
-      - -c
-      - maintenance_work_mem=256MB
-      - -c
-      - effective_cache_size=4GB
-      - -c
-      - wal_level=replica
-      - -c
-      - archive_mode=on
-      - -c
-      - archive_command='cp %p /var/lib/postgresql/archive/%f'
-      - -c
-      - max_wal_senders=10
-      - -c
-      - wal_keep_segments=64
+    - postgres
+    - -c
+    - shared_preload_libraries=pg_stat_statements
+    - -c
+    - pg_stat_statements.track=all
+    - -c
+    - max_connections=200
+    - -c
+    - work_mem=16MB
+    - -c
+    - maintenance_work_mem=256MB
+    - -c
+    - effective_cache_size=4GB
+    - -c
+    - wal_level=replica
+    - -c
+    - archive_mode=on
+    - -c
+    - archive_command=cp %p /var/lib/postgresql/archive/%f
+    - -c
+    - max_wal_senders=10
+    - -c
+    - wal_keep_size=1024MB
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U parking_user -d parking_control"]
       interval: 10s
@@ -53,7 +49,7 @@ services:
     image: dpage/pgadmin4:8
     container_name: parking-pgadmin
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@parking.local
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
       PGADMIN_DEFAULT_PASSWORD: admin
       PGADMIN_CONFIG_SERVER_MODE: 'False'
     ports:
@@ -101,7 +97,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    command: python /app/estacionamento_app.py
+    command: python /python/__init__.py
     profiles:
       - app
 
@@ -145,7 +141,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    command: gunicorn --bind 0.0.0.0:8000 --workers 2 parking_control.web:create_app
+    command: gunicorn --bind 0.0.0.0:8000 --workers 2 web:app
     profiles:
       - web
 

@@ -90,7 +90,7 @@ Como "script que não roda = zero", estes são os pontos a testar com `docker co
 
 Sistema de gerenciamento de estacionamento de um shopping (cerca de 200 vagas). O cliente não reserva: recebe uma vaga livre na hora da entrada. O banco (PostgreSQL 17) guarda as regras de cobrança e de ocupação; a aplicação web (Python/Flask) opera a entrada, a saída e os relatórios.
 
-> **Estado atual:** a aplicação web e o modelo físico existem; as procedures de negócio, os testes de banco, as medições de índice e o DER em Crow's Foot ainda estão em construção (marcados `TODO` abaixo).
+> **Estado atual:** banco de dados (PostgreSQL 17), procedures, índices e testes automatizados implementados; aplicação Python (CLI + web Flask) completa; DER pronto (PNG pendente). Fases 1–5 concluídas (ver `AGENTS.md`).
 
 ## 1. Domínio e regras de negócio
 
@@ -155,24 +155,13 @@ Fontes em PlantUML: `DER/` (classes, atividade e sequência). **TODO:** `der/est
 
 ## 3. Como rodar
 
-> **TODO:** só vale depois de o compose subir do zero (ver Parte 1, seção 1.3). Roteiro-alvo, igual ao que o professor executa:
+> **Como rodar** (só precisa do Docker e do `docker compose`):
 
 ```bash
 docker compose up -d --wait          # PostgreSQL 17 com esquema, dados, procedures e índices
-docker compose run --rm testes       # testes automatizados no banco
-docker compose --profile app up -d   # aplicação web em http://localhost:8000
-docker compose down -v               # apaga os dados
-```
-
-Rodar só a aplicação web (hoje funciona para os testes unitários):
-
-```bash
-cd parking-control-web
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements-dev.txt
-pytest                                # 33 testes (preço, CSRF, placas, telas), sem banco
-export DATABASE_URL=postgresql://parking_user:parking_pass@localhost:5432/parking_control
-flask --app wsgi run --debug
+docker compose --profile test up testes   # 9 testes pytest no banco
+docker compose --profile app up -d        # aplicação web em http://localhost:8000
+docker compose down -v                   # apaga os dados
 ```
 
 Senhas do `docker-compose.yml` (`parking_pass`, `admin`) são **de laboratório**.
@@ -195,23 +184,29 @@ Decisões: SQL sempre com bind (`%s`); transação explícita em `app/db.py` (co
 ```
 parking-control/
 ├── README.md · AGENTS.md · opencode.json
-├── docker-compose.yml
-├── DER/                      # Classes, Atividade, Sequência (PlantUML)   [TODO: der/estacionamento.puml]
-├── postgresql/               # 01_ddl · 02_inserts · 03_consultas · 04_indices
-├── procedures/               # postgresql_procedures.sql
-├── docker/                   # init-postgresql.sh · Dockerfile.python
-├── python/                   # requirements.txt                            [TODO: app de linha de comando, se mantida]
-├── parking-control-web/      # aplicação Flask (app/, tests/, Dockerfile)  [TODO: manter uma só cópia]
-├── tests/                    # [TODO: testes no banco]
-└── performance/              # [TODO: carga, medir.py, explain_antes_depois.txt]
+├── docker-compose.yml                       # perfis: postgres, testes, app, performance, web
+├── der/                                     # estacionamento.puml, estacionamento.mmd, estacionamento.png (PNG pendente)
+├── postgresql/                              # 01_ddl · 02_inserts · 03_consultas · 04_indices
+├── procedures/                              # postgresql_procedures.sql
+├── docker/                                  # init-postgresql.sh · Dockerfile.python
+├── python/                                  # app Python 3.12 + psycopg 3
+│   ├── estacionamento_app.py                # CLI (4 funções + SAVEPOINT/Decimal/pool)
+│   ├── config.py · db.py · errors.py · pricing.py · requirements.txt
+│   └── web/                                 # Flask app (templates, static)
+├── tests/                                   # 9 arquivos pytest (conftest + 8 testes)
+│   ├── conftest.py · test_ddl.py · test_dados.py · test_procedures.py
+│   ├── test_triggers.py · test_consultas.py · test_indices.py
+│   ├── test_concorrencia.py · test_app_python.py
+├── scripts/                                 # mutacao.py
+└── performance/                             # carga.sql · medir.py · explain
 ```
 
 ## 5. Testes
 
 | Camada | Situação |
 |---|---|
-| App web (`pricing`, CSRF, placas, telas, erro de negócio com serviços simulados) | ✅ 33 testes passando |
-| Banco: constraints, procedures (caminho feliz + 2 erros de negócio), trigger, 10 consultas, 2 sessões | ❌ TODO (mínimo do professor: 10 testes no banco) |
+| Banco: 9 arquivos pytest (conftest, test_ddl, test_dados, test_procedures RN01-05, test_triggers, test_consultas, test_indices, test_concorrencia, test_app_python) | ✅ implementados (ver `tests/`) |
+| Execução | `docker compose --profile test up testes` |
 
 ## 6. Desempenho: índices
 

@@ -1,7 +1,7 @@
 """Web application configuration using shared parking_control config."""
 
 import os
-from parking_control.config import settings
+from config import settings
 
 
 class Config:

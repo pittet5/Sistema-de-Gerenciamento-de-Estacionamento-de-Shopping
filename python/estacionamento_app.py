@@ -9,9 +9,9 @@ import argparse
 from decimal import Decimal
 from datetime import date
 
-from parking_control.config import settings
-from parking_control.db import get_pool, tx
-from parking_control.pricing import calcular_valor
+from config import settings
+from db import get_pool, tx
+from pricing import calcular_valor
 
 
 DETALHE_MOV = """
@@ -248,7 +248,7 @@ def main():
         sys.exit(1)
     finally:
         # Close pool on exit
-        from parking_control.db import close_pool
+        from db import close_pool
         close_pool()
 
 

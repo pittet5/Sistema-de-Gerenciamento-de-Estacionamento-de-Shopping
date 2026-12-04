@@ -23,7 +23,6 @@ RUN if [ -f /app/requirements.txt ]; then pip install -r /app/requirements.txt; 
 
 COPY python/ /app/
 COPY scripts/ /scripts/
-COPY tests/ /tests/
 COPY performance/ /performance/
 
 CMD ["python", "/app/estacionamento_app.py"]

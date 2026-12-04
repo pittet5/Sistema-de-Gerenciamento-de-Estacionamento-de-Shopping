@@ -1,7 +1,6 @@
 -- Enable required extensions
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pg_stat_statements";
-CREATE EXTENSION IF NOT EXISTS "pg_stat_monitor";
 
 -- Enum for vaga status
 CREATE TYPE status_vaga AS ENUM ('LIVRE', 'OCUPADA', 'BLOQUEADA');
@@ -124,7 +123,7 @@ CREATE TABLE movimentacao (
     valor_cobrado NUMERIC(10,2),
     criado_em TIMESTAMPTZ DEFAULT NOW(),
     atualizado_em TIMESTAMPTZ DEFAULT NOW()
-) PARTITION BY RANGE (entrada);
+);
 
 ALTER TABLE movimentacao ENABLE ROW LEVEL SECURITY;
 CREATE POLICY movimentacao_isolation ON movimentacao

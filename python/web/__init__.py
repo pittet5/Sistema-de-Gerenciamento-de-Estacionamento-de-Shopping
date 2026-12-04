@@ -64,3 +64,6 @@ def create_app(config=None):
             mensagem="Algo deu errado do nosso lado. Confira se o banco está no ar e tente de novo."), 500
 
     return app
+
+
+app = create_app()

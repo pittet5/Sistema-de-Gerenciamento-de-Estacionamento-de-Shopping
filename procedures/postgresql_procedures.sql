@@ -166,8 +166,172 @@ BEGIN
     RETURN deleted_count;
 END $$;
 
--- Grant execute permission
-GRANT EXECUTE ON FUNCTION hard_delete_old_records() TO parking_user;
+-- ============================================================
+-- PROCEDURES DE NEGÓCIO (RN01 - RN05)
+-- ============================================================
+
+-- Procedure: registrar_entrada
+-- RN03: Uma vaga não pode ter mais de uma movimentação ativa
+-- RN04: Um veículo não pode ter mais de uma movimentação ativa
+-- RN05: Vaga bloqueada não recebe entrada
+CREATE OR REPLACE PROCEDURE registrar_entrada(
+    p_veiculo_id BIGINT,
+    p_vaga_id BIGINT,
+    p_operador_id BIGINT
+)
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_vaga_status status_vaga;
+    v_vaga_categoria BIGINT;
+    v_mov_ativa INTEGER;
+    v_veic_ativa INTEGER;
+    v_mov_id UUID;
+BEGIN
+    SELECT status, categoria_id INTO v_vaga_status, v_vaga_categoria
+    FROM vaga WHERE vaga_id = p_vaga_id AND tenant_id = current_setting('app.current_tenant_id')::BIGINT;
+
+    IF v_vaga_status IS NULL THEN
+        RAISE EXCEPTION 'PARKING-001: Vaga % não encontrada', p_vaga_id USING ERRCODE = 'P0001';
+    END IF;
+
+    IF v_vaga_status = 'BLOQUEADA' THEN
+        RAISE EXCEPTION 'PARKING-005: Vaga % está bloqueada', p_vaga_id USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT COUNT(*) INTO v_mov_ativa
+    FROM movimentacao
+    WHERE vaga_id = p_vaga_id AND saida IS NULL
+      AND tenant_id = current_setting('app.current_tenant_id')::BIGINT;
+
+    IF v_mov_ativa > 0 THEN
+        RAISE EXCEPTION 'PARKING-003: Vaga % já está ocupada', p_vaga_id USING ERRCODE = 'P0001';
+    END IF;
+
+    SELECT COUNT(*) INTO v_veic_ativa
+    FROM movimentacao
+    WHERE veiculo_id = p_veiculo_id AND saida IS NULL
+      AND tenant_id = current_setting('app.current_tenant_id')::BIGINT;
+
+    IF v_veic_ativa > 0 THEN
+        RAISE EXCEPTION 'PARKING-004: Veículo % já tem movimentação ativa', p_veiculo_id USING ERRCODE = 'P0001';
+    END IF;
+
+    INSERT INTO movimentacao (tenant_id, veiculo_id, vaga_id, entrada)
+    VALUES (current_setting('app.current_tenant_id')::BIGINT, p_veiculo_id, p_vaga_id, NOW())
+    RETURNING movimentacao_id INTO v_mov_id;
+
+    UPDATE vaga SET status = 'OCUPADA', atualizado_em = NOW()
+    WHERE vaga_id = p_vaga_id;
+
+    INSERT INTO movimentacao_operador (movimentacao_id, operador_id, papel, tenant_id)
+    VALUES (v_mov_id, p_operador_id, 'ENTRADA', current_setting('app.current_tenant_id')::BIGINT);
+END $$;
+
+-- Procedure: registrar_saida
+-- RN01: Carência de 15 min isenta
+-- RN02: Primeira hora + frações de 30 min, teto 12h (R$ 98,00)
+CREATE OR REPLACE PROCEDURE registrar_saida(
+    p_veiculo_id BIGINT,
+    p_operador_id BIGINT
+)
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_mov_id UUID;
+    v_vaga_id BIGINT;
+    v_categoria_id BIGINT;
+    v_entrada TIMESTAMPTZ;
+    v_minutos INTEGER;
+    v_valor_primeira_hora NUMERIC(10,2);
+    v_valor_fracao NUMERIC(10,2);
+    v_valor_cobrado NUMERIC(10,2);
+BEGIN
+    SELECT m.movimentacao_id, m.vaga_id, m.entrada, v.categoria_id
+    INTO v_mov_id, v_vaga_id, v_entrada, v_categoria_id
+    FROM movimentacao m
+    JOIN vaga v ON v.vaga_id = m.vaga_id
+    WHERE m.veiculo_id = p_veiculo_id AND m.saida IS NULL
+      AND m.tenant_id = current_setting('app.current_tenant_id')::BIGINT;
+
+    IF v_mov_id IS NULL THEN
+        RAISE EXCEPTION 'PARKING-006: Nenhuma movimentação ativa para o veículo %', p_veiculo_id USING ERRCODE = 'P0001';
+    END IF;
+
+    v_minutos := EXTRACT(EPOCH FROM (NOW() - v_entrada)) / 60;
+
+    SELECT valor_primeira_hora, valor_fracao_30min
+    INTO v_valor_primeira_hora, v_valor_fracao
+    FROM categoria_vaga
+    WHERE categoria_id = v_categoria_id
+      AND tenant_id = current_setting('app.current_tenant_id')::BIGINT;
+
+    IF v_minutos <= 15 THEN
+        v_valor_cobrado := 0;
+    ELSE
+        IF v_minutos > 720 THEN
+            v_minutos := 720;
+        END IF;
+
+        IF v_minutos <= 60 THEN
+            v_valor_cobrado := v_valor_primeira_hora;
+        ELSE
+            v_valor_cobrado := v_valor_primeira_hora +
+                CEIL((v_minutos - 60) / 30)::INTEGER * v_valor_fracao;
+        END IF;
+
+        IF v_valor_cobrado > 98.00 THEN
+            v_valor_cobrado := 98.00;
+        END IF;
+    END IF;
+
+    UPDATE movimentacao
+    SET saida = NOW(),
+        minutos_permanencia = v_minutos,
+        valor_cobrado = v_valor_cobrado,
+        atualizado_em = NOW()
+    WHERE movimentacao_id = v_mov_id;
+
+    UPDATE vaga SET status = 'LIVRE', atualizado_em = NOW()
+    WHERE vaga_id = v_vaga_id;
+
+    INSERT INTO movimentacao_operador (movimentacao_id, operador_id, papel, tenant_id)
+    VALUES (v_mov_id, p_operador_id, 'SAIDA', current_setting('app.current_tenant_id')::BIGINT);
+
+    IF v_valor_cobrado > 0 THEN
+        INSERT INTO pagamento (tenant_id, movimentacao_id, valor)
+        VALUES (current_setting('app.current_tenant_id')::BIGINT, v_mov_id, v_valor_cobrado);
+    END IF;
+END $$;
+
+-- ============================================================
+-- TRIGGER DE AUDITORIA DE VAGA (log_auditoria_vaga)
+-- ============================================================
+
+CREATE OR REPLACE FUNCTION audit_vaga_status()
+RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+    IF OLD.status IS DISTINCT FROM NEW.status THEN
+        INSERT INTO log_auditoria_vaga (
+            tenant_id, vaga_id, status_anterior, status_novo, operador_id
+        )
+        VALUES (
+            NEW.tenant_id,
+            NEW.vaga_id,
+            OLD.status,
+            NEW.status,
+            current_setting('app.last_operador_id', true)::BIGINT
+        );
+    END IF;
+    RETURN NEW;
+END $$;
+
+CREATE TRIGGER trigger_audit_vaga_status
+    BEFORE UPDATE ON vaga
+    FOR EACH ROW EXECUTE FUNCTION audit_vaga_status();
+
+-- Grant execute on procedures
+GRANT EXECUTE ON PROCEDURE registrar_entrada(BIGINT, BIGINT, BIGINT) TO parking_user;
+GRANT EXECUTE ON PROCEDURE registrar_saida(BIGINT, BIGINT) TO parking_user;
+
 -- Function to create future partitions for MOVIMENTACAO
 CREATE OR REPLACE FUNCTION create_future_partitions(years_ahead INT DEFAULT 2)
 RETURNS VOID LANGUAGE plpgsql AS $$

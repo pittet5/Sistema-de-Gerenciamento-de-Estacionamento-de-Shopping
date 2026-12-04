@@ -16,7 +16,7 @@ from .pricing import calcular_valor
 PLACA_RE = re.compile(r"^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$")  # ABC1234 ou ABC1D23 (Mercosul)
 
 DETALHE_MOV = """
-SELECT m.movimentacao_id, m.entrada, m.saida, m.minutos, m.valor,
+SELECT m.movimentacao_id, m.entrada, m.saida, m.minutos_permanencia, m.valor_cobrado,
        ve.placa, ve.modelo, ve.cor, cl.nome AS cliente,
        v.codigo AS vaga, v.setor, c.descricao AS categoria,
        c.valor_primeira_hora, c.valor_fracao_30min,
@@ -345,8 +345,8 @@ def relatorios():
                         GROUP BY m.saida::date) t
                 ORDER BY dia"""),
         "permanencia_categoria": consultar(
-            """SELECT c.descricao, count(*) AS saidas, round(avg(m.minutos)) AS media_min,
-                      max(m.minutos) AS max_min, COALESCE(sum(m.valor), 0) AS receita
+            """SELECT c.descricao, count(*) AS saidas, round(avg(m.minutos_permanencia)) AS media_min,
+                      max(m.minutos_permanencia) AS max_min, COALESCE(sum(m.valor_cobrado), 0) AS receita
                  FROM movimentacao m
                  JOIN vaga v ON v.vaga_id = m.vaga_id
                  JOIN categoria_vaga c ON c.categoria_id = v.categoria_id

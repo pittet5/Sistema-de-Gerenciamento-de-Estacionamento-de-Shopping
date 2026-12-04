@@ -6,9 +6,9 @@ Provides the same API as the original db.py but uses the shared pool.
 from contextlib import contextmanager
 from flask import current_app, g
 
-from parking_control.config import settings
-from parking_control.db import get_pool
-from parking_control.errors import translate_db_error
+from config import settings
+from db import get_pool
+from errors import translate_db_error
 
 
 def get_conn():

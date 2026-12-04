@@ -1,6 +1,8 @@
 -- 03_consultas.sql
 -- 10 Consultas Analíticas para Estacionamento de Shopping
 
+SET app.current_tenant_id = '1';
+
 -- Q01: Vagas livres por categoria e setor
 SELECT
     cv.descricao AS categoria,
