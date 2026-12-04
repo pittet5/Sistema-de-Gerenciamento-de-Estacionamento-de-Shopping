@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Veículos{% endblock %}
+{% block content %}
+<header class="pagina__topo"><h1>Veículos</h1></header>
+<form method="post" class="form form--linha">
+  {{ csrf_field() }}
+  <div class="campo"><label for="placa">Placa</label><input id="placa" name="placa" maxlength="8" required class="entrada-placa"></div>
+  <div class="campo"><label for="modelo">Modelo</label><input id="modelo" name="modelo"></div>
+  <div class="campo"><label for="cor">Cor</label><input id="cor" name="cor"></div>
+  <div class="campo"><label for="cliente_id">Cliente</label>
+    <select id="cliente_id" name="cliente_id" required><option value="">Selecione</option>
+      {% for c in clientes %}<option value="{{ c.cliente_id }}">{{ c.nome }}</option>{% endfor %}
+    </select></div>
+  <button class="botao" type="submit">Cadastrar veículo</button>
+</form>
+{% if veiculos %}
+<div class="tabela-rolagem"><table>
+  <thead><tr><th>Placa</th><th>Modelo</th><th>Cor</th><th>Cliente</th></tr></thead>
+  <tbody>{% for v in veiculos %}<tr><td><span class="placa">{{ v.placa }}</span></td><td>{{ v.modelo or '—' }}</td><td>{{ v.cor or '—' }}</td><td>{{ v.cliente }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="vazio">Nenhum veículo cadastrado.</p>{% endif %}
+{% endblock %}

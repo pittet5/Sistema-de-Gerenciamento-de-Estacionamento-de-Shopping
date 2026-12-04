@@ -1,2 +1,12 @@
+# Core
 psycopg[pool,binary]==3.1.18
 python-dotenv==1.0.1
+
+# Web (Flask app)
+flask==3.0.3
+markupsafe==2.1.5
+blinker==1.7.0
+
+# Test
+pytest==8.2.2
+pytest-asyncio==0.23.7

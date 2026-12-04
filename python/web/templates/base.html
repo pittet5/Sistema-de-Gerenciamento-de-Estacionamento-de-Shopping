@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Painel{% endblock %} · Parking Control</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+</head>
+<body>
+<div class="shell">
+  <nav class="side" aria-label="Principal">
+    <a class="brand" href="{{ url_for('main.dashboard') }}">
+      <span class="brand__sign" aria-hidden="true">P</span>
+      <span class="brand__name">Parking Control</span>
+    </a>
+    {% set grupos = [
+      ('Operação', [('main.dashboard','Painel'), ('operacao.entrada','Registrar entrada'), ('operacao.saida','Registrar saída'), ('operacao.movimentacoes','Movimentações')]),
+      ('Estrutura', [('main.vagas','Vagas'), ('cadastros.categorias','Categorias')]),
+      ('Cadastros', [('cadastros.clientes','Clientes'), ('cadastros.veiculos','Veículos'), ('cadastros.operadores','Operadores')]),
+      ('Análise', [('relatorios.index','Relatórios')]) ] %}
+    {% for titulo, itens in grupos %}
+    <div class="side__grupo">
+      <p class="side__titulo">{{ titulo }}</p>
+      <ul>
+        {% for endpoint, rotulo in itens %}
+        <li><a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ rotulo }}</a></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  </nav>
+  <main id="conteudo">
+    {% with mensagens = get_flashed_messages(with_categories=true) %}
+      {% if mensagens %}
+      <div class="avisos" role="status">
+        {% for categoria, texto in mensagens %}
+        <p class="aviso aviso--{{ categoria }}">{{ texto }}</p>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

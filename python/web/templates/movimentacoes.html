@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Movimentações{% endblock %}
+{% block content %}
+<header class="pagina__topo"><h1>Movimentações</h1></header>
+<form method="get" class="form form--linha">
+  <div class="campo"><label for="placa">Placa</label><input id="placa" name="placa" value="{{ filtros.placa }}" maxlength="8"></div>
+  <div class="campo"><label for="situacao">Situação</label>
+    <select id="situacao" name="situacao">
+      <option value="">Todas</option>
+      <option value="ativas" {{ 'selected' if filtros.situacao == 'ativas' }}>No pátio</option>
+      <option value="encerradas" {{ 'selected' if filtros.situacao == 'encerradas' }}>Encerradas</option>
+    </select></div>
+  <div class="campo"><label for="data_ini">De</label><input type="date" id="data_ini" name="data_ini" value="{{ filtros.data_ini }}"></div>
+  <div class="campo"><label for="data_fim">Até</label><input type="date" id="data_fim" name="data_fim" value="{{ filtros.data_fim }}"></div>
+  <button class="botao botao--sec" type="submit">Filtrar</button>
+</form>
+<p class="texto">{{ total }} {{ 'movimentação' if total == 1 else 'movimentações' }}</p>
+{% if linhas %}
+<div class="tabela-rolagem"><table>
+  <thead><tr><th>Placa</th><th>Vaga</th><th>Entrada</th><th>Saída</th><th>Permanência</th><th class="num">Valor</th></tr></thead>
+  <tbody>
+  {% for m in linhas %}
+    <tr>
+      <td><a href="{{ url_for('operacao.detalhe', movimentacao_id=m.movimentacao_id) }}"><span class="placa">{{ m.placa }}</span></a></td>
+      <td>{{ m.vaga }}</td><td>{{ m.entrada | datahora }}</td>
+      <td>{% if m.saida %}{{ m.saida | datahora }}{% else %}<span class="selo">No pátio</span>{% endif %}</td>
+      <td>{{ (m.minutos if m.saida else m.minutos_decorridos) | duracao }}</td>
+      <td class="num">{{ (m.valor if m.saida else none) | moeda }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% if paginas > 1 %}
+<nav class="paginacao" aria-label="Páginas">
+  {% if pagina > 1 %}<a href="{{ url_for('operacao.movimentacoes', pagina=pagina-1, **filtros) }}">Anterior</a>{% endif %}
+  <span>Página {{ pagina }} de {{ paginas }}</span>
+  {% if pagina < paginas %}<a href="{{ url_for('operacao.movimentacoes', pagina=pagina+1, **filtros) }}">Próxima</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}<p class="vazio">Nenhuma movimentação com esses filtros.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,158 @@
+/* Parking Control: linguagem visual de sinalização de garagem.
+   Azul de placa de estacionamento, asfalto, concreto e faixa amarela de pintura. */
+:root {
+  --asfalto: #262a31;
+  --asfalto-2: #353b45;
+  --concreto: #e6e4dd;
+  --papel: #f7f6f2;
+  --linha: #d3d0c6;
+  --tinta: #1d2126;
+  --tinta-suave: #5a6068;
+  --azul: #0b4f9e;
+  --azul-escuro: #083a75;
+  --faixa: #f5c518;
+  --ok: #17673a;
+  --erro: #a8261c;
+  --fonte-titulo: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+  --fonte-texto: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { font-size: 16px; }
+body { margin: 0; background: var(--papel); color: var(--tinta); font: 400 1rem/1.5 var(--fonte-texto); }
+h1, h2, h3 { font-family: var(--fonte-titulo); font-weight: 600; line-height: 1.15; margin: 0; letter-spacing: .01em; }
+h1 { font-size: 2.1rem; }
+h2 { font-size: 1.45rem; }
+a { color: var(--azul); }
+:focus-visible { outline: 3px solid var(--faixa); outline-offset: 2px; }
+
+/* Estrutura */
+.shell { display: grid; grid-template-columns: 15.5rem 1fr; min-height: 100vh; }
+.side { background: var(--asfalto); color: #e9ebee; padding: 1.25rem 1rem 2rem; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.brand { display: flex; align-items: center; gap: .7rem; text-decoration: none; color: #fff; margin-bottom: 1.6rem; }
+.brand__sign { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; background: var(--azul); border: 2px solid #fff; border-radius: .35rem; font: 700 1.6rem/1 var(--fonte-titulo); }
+.brand__name { font: 600 1.35rem/1.1 var(--fonte-titulo); }
+.side__grupo { margin-bottom: 1.2rem; }
+.side__titulo { margin: 0 0 .3rem .75rem; font-size: .85rem; color: #9aa1ab; }
+.side ul { list-style: none; margin: 0; padding: 0; }
+.side a:not(.brand) { display: block; padding: .45rem .75rem; color: #e9ebee; text-decoration: none; border-left: 4px solid transparent; }
+.side a:not(.brand):hover { background: var(--asfalto-2); }
+.side a[aria-current="page"] { border-left-color: var(--faixa); background: var(--asfalto-2); font-weight: 600; }
+main { padding: 1.75rem clamp(1rem, 3vw, 2.5rem) 4rem; max-width: 76rem; width: 100%; }
+.pagina__topo { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.1rem; }
+.bloco { margin-top: 2.2rem; }
+.bloco h2 { margin-bottom: .7rem; }
+.texto { max-width: 62ch; color: var(--tinta-suave); margin: 0 0 1rem; }
+.dica { color: var(--tinta-suave); font-size: .9rem; margin: 0; }
+.vazio { padding: 1.2rem; border: 2px dashed var(--linha); color: var(--tinta-suave); margin: 0; }
+
+/* Avisos */
+.avisos { margin-bottom: 1.2rem; }
+.aviso { margin: 0 0 .5rem; padding: .7rem 1rem; border-left: 5px solid var(--azul); background: #fff; }
+.aviso--ok { border-color: var(--ok); }
+.aviso--erro { border-color: var(--erro); background: #fdf1ef; }
+
+/* Botões e formulários */
+.acoes { display: flex; gap: .6rem; flex-wrap: wrap; }
+.botao { display: inline-block; padding: .6rem 1.1rem; border: 2px solid var(--azul); background: var(--azul); color: #fff; font: 600 1rem var(--fonte-texto); text-decoration: none; border-radius: .3rem; cursor: pointer; }
+.botao:hover { background: var(--azul-escuro); border-color: var(--azul-escuro); }
+.botao--sec { background: transparent; color: var(--azul); }
+.botao--sec:hover { background: #e3ecf7; color: var(--azul-escuro); }
+.botao--mini { padding: .25rem .7rem; font-size: .9rem; }
+.form { margin-bottom: 1.5rem; }
+.form--larga { max-width: 52rem; }
+.form--linha { display: flex; flex-wrap: wrap; gap: .8rem 1rem; align-items: flex-end; }
+.grade-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .9rem 1.1rem; margin-bottom: 1.1rem; }
+.campo { display: flex; flex-direction: column; gap: .25rem; margin-bottom: .6rem; }
+.form--linha .campo { margin-bottom: 0; }
+.campo label, .filtros label { font-weight: 600; font-size: .95rem; }
+.campo__ajuda { min-height: 1.4rem; margin: .1rem 0 0; font-size: .9rem; color: var(--tinta-suave); }
+.campo__ajuda--ok { color: var(--ok); }
+.campo__ajuda--erro { color: var(--erro); }
+input, select { font: inherit; padding: .5rem .6rem; border: 2px solid #9c9a92; background: #fff; border-radius: .25rem; min-width: 0; }
+input:focus, select:focus { border-color: var(--azul); }
+.entrada-placa { font: 700 1.6rem/1.1 var(--fonte-titulo); text-transform: uppercase; letter-spacing: .12em; width: 11rem; text-align: center; border-width: 3px; }
+.grupo { border: 2px solid var(--linha); padding: .9rem 1rem .4rem; margin: 0 0 1.1rem; background: #fff; }
+.grupo legend { padding: 0 .4rem; font-weight: 600; }
+.grupo[hidden] { display: none; }
+.filtros { display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; align-items: center; margin-bottom: 1rem; }
+.filtros label { display: flex; align-items: center; gap: .5rem; }
+
+/* Placa e selos */
+.placa { display: inline-block; padding: 0 .5rem; border: 2px solid var(--tinta); border-top: 6px solid var(--azul); background: #fff; font: 700 1.05rem/1.35 var(--fonte-titulo); letter-spacing: .1em; border-radius: .2rem; }
+.selo { display: inline-block; padding: .05rem .55rem; background: var(--concreto); border-radius: 1rem; font-size: .85rem; font-weight: 600; }
+.selo--livre { background: #dce8f6; color: var(--azul-escuro); }
+.selo--ocupada { background: var(--asfalto); color: #fff; }
+.selo--bloqueada { background: var(--faixa); color: var(--tinta); }
+.chips .selo { margin: 0 .2rem .35rem 0; }
+
+/* Painel: grade de baias */
+.resumo { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: 1.4rem; }
+.resumo__item { display: flex; align-items: baseline; gap: .4rem; padding: .35rem .9rem; border: 2px solid var(--tinta); background: #fff; font: 500 1.1rem var(--fonte-titulo); cursor: pointer; border-radius: .3rem; }
+.resumo__item strong { font-size: 1.9rem; font-weight: 700; }
+.resumo__item--livre { border-color: var(--azul); color: var(--azul-escuro); }
+.resumo__item--ocupada { background: var(--asfalto); color: #fff; border-color: var(--asfalto); }
+.resumo__item--bloqueada { background: var(--faixa); border-color: var(--faixa); }
+.resumo__item[aria-pressed="true"] { outline: 3px solid var(--tinta); outline-offset: 2px; }
+.resumo__taxa { margin-left: .4rem; font-weight: 600; color: var(--tinta-suave); }
+.setor { margin-bottom: 1.6rem; }
+.setor[hidden] { display: none; }
+.setor__titulo { display: flex; align-items: baseline; gap: .9rem; margin-bottom: .6rem; padding-bottom: .3rem; border-bottom: 4px solid var(--faixa); }
+.setor__titulo span { font: 400 .95rem var(--fonte-texto); color: var(--tinta-suave); }
+.baias { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.6rem, 1fr)); gap: .5rem; }
+.baia { display: flex; flex-direction: column; align-items: center; justify-content: space-between; aspect-ratio: 3 / 4; padding: .45rem .2rem; text-decoration: none; border-left: 4px solid; border-right: 4px solid; border-top: 0; color: var(--tinta); }
+.baia[hidden] { display: none; }
+.baia__codigo { font: 700 1.2rem/1 var(--fonte-titulo); }
+.baia__placa { font: 600 .78rem/1.1 var(--fonte-titulo); letter-spacing: .06em; background: #fff; color: var(--tinta); padding: .1rem .25rem; border-radius: .15rem; }
+.baia--livre { background: #fff; border-color: var(--azul); color: var(--azul-escuro); }
+.baia--livre:hover { background: #e3ecf7; }
+.baia--ocupada { background: var(--asfalto); border-color: #fff; color: #fff; outline: 1px solid var(--asfalto); }
+.baia--ocupada:hover { background: var(--asfalto-2); }
+.baia--bloqueada { background: repeating-linear-gradient(135deg, var(--faixa) 0 9px, #fff4c2 9px 18px); border-color: var(--tinta); }
+
+/* Tabelas */
+.tabela-rolagem { overflow-x: auto; border: 1px solid var(--linha); background: #fff; }
+table { width: 100%; border-collapse: collapse; min-width: 34rem; }
+th, td { padding: .55rem .8rem; text-align: left; border-bottom: 1px solid var(--linha); vertical-align: middle; }
+th { background: var(--concreto); font: 600 1rem var(--fonte-titulo); }
+tbody tr:last-child td { border-bottom: 0; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.paginacao { display: flex; gap: 1.2rem; align-items: center; margin-top: 1rem; }
+
+/* Ticket e comprovante */
+.recibo { max-width: 40rem; background: #fff; border: 2px solid var(--tinta); border-top: 10px solid var(--azul); padding: 1.3rem 1.5rem 1.5rem; }
+.recibo--previa { margin: 1.2rem 0 0; border-top-color: var(--faixa); }
+.recibo h2 { margin-bottom: .8rem; }
+.ticket__vaga { margin: 0 0 1rem; font: 700 4.2rem/1 var(--fonte-titulo); color: var(--azul); }
+.ticket__vaga span { font-size: 1.4rem; color: var(--tinta-suave); margin-right: .5rem; }
+.dados { margin: 0 0 1rem; }
+.dados > div { display: grid; grid-template-columns: 10rem 1fr; gap: .5rem; padding: .4rem 0; border-bottom: 1px dashed var(--linha); }
+.dados dt { color: var(--tinta-suave); }
+.dados dd { margin: 0; }
+.dados__destaque dd { font: 700 1.9rem/1.1 var(--fonte-titulo); }
+.dados__destaque small { font: 400 .9rem var(--fonte-texto); color: var(--tinta-suave); }
+
+/* Barras de relatório */
+.barra { display: grid; grid-template-columns: 6rem 1fr 14rem; gap: .8rem; align-items: center; margin-bottom: .4rem; }
+.barra__trilho { height: 1.1rem; background: var(--concreto); display: block; }
+.barra__valor { display: block; height: 100%; background: var(--azul); }
+.barra__texto { font-size: .9rem; color: var(--tinta-suave); }
+
+@media (max-width: 52rem) {
+  .shell { grid-template-columns: 1fr; }
+  .side { position: static; height: auto; display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; padding: .8rem 1rem; }
+  .brand { margin-bottom: 0; width: 100%; }
+  .side__grupo { margin: 0; }
+  .barra { grid-template-columns: 4.5rem 1fr; }
+  .barra__texto { grid-column: 2; }
+  .dados > div { grid-template-columns: 1fr; gap: 0; }
+}
+@media print {
+  .side, .acoes, .avisos, .botao { display: none !important; }
+  .shell { display: block; }
+  main { padding: 0; }
+  .recibo { border: 1px solid #000; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .baia, .botao, .resumo__item { transition: background-color .12s ease; }
+}

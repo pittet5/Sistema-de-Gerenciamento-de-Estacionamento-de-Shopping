@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Operadores{% endblock %}
+{% block content %}
+<header class="pagina__topo"><h1>Operadores</h1></header>
+<form method="post" class="form form--linha">
+  {{ csrf_field() }}
+  <div class="campo"><label for="nome">Nome</label><input id="nome" name="nome" required></div>
+  <div class="campo"><label for="identificacao">Identificação de acesso</label><input id="identificacao" name="identificacao" required></div>
+  <button class="botao" type="submit">Cadastrar operador</button>
+</form>
+{% if operadores %}
+<div class="tabela-rolagem"><table>
+  <thead><tr><th>Nome</th><th>Identificação</th></tr></thead>
+  <tbody>{% for o in operadores %}<tr><td>{{ o.nome }}</td><td>{{ o.identificacao_acesso }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p class="vazio">Nenhum operador cadastrado.</p>{% endif %}
+{% endblock %}
