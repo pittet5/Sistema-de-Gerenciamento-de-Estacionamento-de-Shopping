@@ -1,263 +1,289 @@
-# Parking Control - Sistema de Gerenciamento de Estacionamento de Shopping
+# Parking Control — Sistema de Gerenciamento de Estacionamento de Shopping
 
-Sistema completo de controle de estacionamento com PostgreSQL 17, Python 3.12 e psycopg3.
+**A3 — Projeto Integrador de Banco de Dados (2026/2)** · SGBD: **PostgreSQL 17** · Linguagem da aplicação: **Python 3.12** (Flask + psycopg 3)
 
-## Arquitetura
+> **Como ler este arquivo.** Ele tem duas partes:
+> **Parte 1** compara o que o professor pediu (`A3_Projeto_BD.md`, `class32/a3/` no repositório dele) com o que existe hoje no repositório do grupo, item por item.
+> **Parte 2** é o `README.md` do projeto, já na estrutura dos 7 blocos que o professor exige, preenchido com o que existe de verdade. O que ainda não existe aparece como `TODO`, para ninguém entregar uma afirmação que o repositório não sustenta.
+>
+> Base da análise: o zip do projeto (branch `main` + a pasta `app/` / `parking-control-web/`, que ainda não estão commitadas) e o repositório de exemplo `a3-despensaviva`. **Não subi o Docker nem rodei o banco**; o que está dito sobre "não deve subir" vem da leitura dos arquivos e precisa ser confirmado rodando.
 
+---
+
+# PARTE 1 — O que o professor pediu × o que temos
+
+## 1.1 Resumo do que o professor exige (40 pontos)
+
+| # | Critério | Pts | Exigência principal |
+|---|---|---:|---|
+| 1 | DER | 6 | 6+ entidades, PK/UK/FK, cardinalidade (mín., máx.) em Crow's Foot, N:M resolvido, decisões justificadas, PlantUML em `der/` |
+| 2 | DDL | 6 | Roda **do zero**; constraints nomeadas (`pk_`, `uk_`, `fk_`, `ck_`); `ON DELETE` explícito em toda FK; dados de exemplo com datas relativas a hoje |
+| 3 | 10 consultas | 10 | 2+ JOIN, **2+ window function**, 2+ agregação, 1+ anti-join (`NOT EXISTS`); resultado **conferido por teste**; dados de fronteira |
+| 4 | 2 procedures + 1 trigger | 6 | Cada procedure altera mais de uma tabela; erro de negócio com código estável; **sem `COMMIT`**; comentário com a regra; comportamento com 2 sessões |
+| 5 | 3 índices + EXPLAIN | 4 | Índices nas FKs; plano **antes/depois colado como texto**, com tempos medidos, em massa de dados grande |
+| 6 | Aplicação | 4 | Conecta, consulta com bind, **chama procedure**, trata erro de negócio, controla transação; roda pelo compose |
+| 7 | Documentação | 4 | README com 7 blocos (2 pts) + seção **Uso de IA** (2 pts: ≥5 registros, ≥4 tipos de artefato, ≥2 erros reais, reflexão, `AGENTS.md` coerente) |
+
+Regra que atravessa tudo: **script que não roda = zero na etapa.** O avaliador só roda `docker compose up -d --wait` e `docker compose run --rm testes`, sem instalar nada. Mínimo de **10 testes automatizados** (constraints barrando dado inválido, procedure no caminho feliz e nos 2 erros de negócio, trigger, 2 consultas). Defesa oral: o professor escolhe um trecho de qualquer arquivo e o grupo explica.
+
+## 1.2 Situação atual, critério por critério
+
+Legenda: ✅ atende · ⚠️ existe, mas com lacuna · ❌ não existe
+
+| # | Critério | Situação | O que existe | O que falta / problema |
+|---|---|:---:|---|---|
+| 1 | **DER** | ⚠️ | `DER/` com 3 diagramas PlantUML: **Classes**, **Atividade**, **Sequência** | Não há um **DER em Crow's Foot** com cardinalidades (mín., máx.). O diagrama de classes está com ids `Integer` e sem `tenant`/UUID, **diferente do DDL**. Pasta deveria se chamar `der/` e ter a imagem no README |
+| 2 | **DDL** | ⚠️ | `postgresql/01_ddl.sql`: 10 tabelas (+1 de arquivo), 2 `ENUM`, RLS por tenant, partição anual de `movimentacao` | **Nenhuma constraint nomeada** (todas são anônimas); **nenhum `ON DELETE` explícito**; **nenhum `CHECK`** (valores negativos, `saida < entrada`, etc.); partições só são criadas em `procedures/` (ver 1.3) |
+| 2 | **Dados de exemplo** | ❌ | `02_inserts.sql`: 1 tenant, 4 categorias, 1 operador | **Sem vagas, clientes, veículos, movimentações nem pagamentos.** Sem datas relativas e sem dados de fronteira. As consultas rodam em tabelas vazias |
+| 3 | **10 consultas** | ⚠️ | `03_consultas.sql` com Q01–Q10 (JOIN, agregação, CTE, `FILTER`, `UNION ALL`) | **Nenhuma window function** (exigência mínima: 2). **Nenhum `NOT EXISTS`**. Q10 tem a vaga `'A001'` fixa. Nenhuma tem teste de resultado esperado. Usam `current_setting('app.current_tenant_id')` sem `missing_ok`: dão erro se o tenant não estiver configurado |
+| 4 | **Procedures** | ❌ | `procedures/postgresql_procedures.sql` tem funções de manutenção (partições, arquivamento de log, `pg_cron`) | **Não existem `registrar_entrada` nem `registrar_saida`**, que são as 2 procedures que carregam RN01–RN05 (o app web já as chama). Sem `RAISE EXCEPTION` de negócio com código estável |
+| 4 | **Trigger** | ⚠️ | Triggers de `atualizado_em`, `tenant_id` e `soft_delete` | Nenhum trigger de **regra de negócio** nem de **auditoria**: `log_auditoria_vaga` existe como tabela, mas nada escreve nela. O `soft_delete` é `BEFORE DELETE` que devolve `NEW`, então, pelo que li, a linha ainda é apagada de verdade |
+| 5 | **Índices** | ⚠️ | `04_indices.sql` com 10 índices (placa, status, FKs, parcial de movimentação ativa) | Não há `performance/` (massa de dados, `medir.py`, `explain_antes_depois.txt`). Sem medição, o índice "não existe" para a nota |
+| 6 | **Aplicação** | ⚠️ | App **web** Flask completo: painel, entrada, saída, ticket, vagas, cadastros, relatórios; bind (`%s`), CSRF, `FOR UPDATE SKIP LOCKED`, preview de valor (`pricing.py`), transação explícita | O SQL do app foi escrito **sem ver o DDL** (o próprio README do app admite) e **não bate com o banco**: usa `minutos` e `valor`, o DDL tem `minutos_permanencia` e `valor_cobrado`; faz `%s::int` em `movimentacao_id`, que no DDL é **UUID**; não define `app.current_tenant_id`, então o RLS bloqueia tudo. O compose aponta para `python/estacionamento_app.py`, que não existe. Há **duas cópias** do app (`app/` e `parking-control-web/`) |
+| 6 | **Testes automatizados** | ⚠️ | 33 testes do app web (`pricing`, CSRF, placas, telas) — **passam** (`cd parking-control-web && pytest`: 33 passed) | **Nenhum teste de banco** (constraints, procedures, trigger, consultas). Rodando `pytest` na raiz, a coleta dá erro (não investiguei a causa). Mínimo exigido: 10 testes **no banco** |
+| 7 | **README** | ⚠️ | `README.md` raiz só tem a tabela RN01–RN05; README do app web é bom | Faltam os 7 blocos: domínio, DER, decisões, como rodar, performance, dificuldades, Uso de IA |
+| 7 | **Uso de IA** | ❌ | `AGENTS.md` e `opencode.json` (Nemotron 3 Ultra `:free` via OpenRouter) versionados; skills em `.opencode/skills/` | Sem seção "Uso de IA" no README, sem tabela de registros. O `AGENTS.md` diz "Phase 1 COMPLETE" e lista fases 2–5 como pendentes: precisa refletir a realidade |
+| — | **Docker Compose** | ❌ | `docker-compose.yml` com postgres, pgadmin, testes, app, performance | Ver 1.3: pelo que li, o banco **não sobe do zero** |
+| — | **Repositório** | ⚠️ | Histórico em Conventional Commits, `.gitignore` (na pasta do app) | Só os autores `pittet`/`pittet5` aparecem no `git log`: o professor quer **commits de todos os integrantes**. App web não está commitado (branch `chore/criacao-interface` está sem commits; `app/` está untracked). Falta a **tag de entrega** |
+
+## 1.3 Riscos que derrubam a subida do banco (conferir primeiro)
+
+Como "script que não roda = zero", estes são os pontos a testar com `docker compose down -v && docker compose up -d --wait`:
+
+1. **`shared_preload_libraries=pg_stat_statements,pg_stat_monitor,pg_cron`** — a imagem oficial `postgres:17` não traz `pg_stat_monitor` nem `pg_cron`. Se a biblioteca não existe, o servidor não inicia. O DDL também faz `CREATE EXTENSION pg_stat_monitor` e o arquivo de procedures faz `CREATE EXTENSION pg_cron`.
+2. **`wal_keep_segments=64`** — parâmetro removido no PostgreSQL 13 (virou `wal_keep_size`). No 17 isso é erro de configuração. `archive_command` também copia para um diretório que não é criado.
+3. **A pasta `procedures/` não roda sozinha.** O compose monta `./postgresql` em `/docker-entrypoint-initdb.d`, e a imagem só executa arquivos dessa pasta, não de subpastas. O `docker/init-postgresql.sh` (que chamaria as procedures) não é executado. Resultado: sem partições de `movimentacao` e sem triggers de `tenant_id`.
+4. **`03_consultas.sql` roda na carga** e usa `current_setting('app.current_tenant_id')` sem valor definido: `ERROR: unrecognized configuration parameter`, o que aborta a carga (a imagem usa `ON_ERROR_STOP`). Consultas não devem ficar na pasta de inicialização, ou o setting precisa ter default.
+5. **`SET LOCAL app.current_tenant_id` em `02_inserts.sql`** só vale dentro de uma transação explícita; fora dela não tem efeito.
+6. **Multi-tenant + RLS** (tabela `tenant`, 10 policies) não está nas regras do domínio e complica DDL, consultas, testes e app. O professor diz: *"um modelo pequeno, completo, testado e bem explicado vale mais que um modelo grande e meio funcionando"*. Vale decidir em grupo se o `tenant`/RLS fica ou sai (ver 1.5).
+
+## 1.4 O que já está bom (aproveitar)
+
+- **Tema válido**: tarifa por faixa de tempo, tolerância e vagas por categoria são exatamente o exemplo "Estacionamento" do enunciado. As 5 regras (RN01–RN05) têm números e fronteiras.
+- **Entidades**: 10 tabelas, N:M resolvido em `movimentacao_operador` (com atributo `papel`), entidade com estado (`vaga.status`, `movimentacao` aberta/fechada).
+- **App web** bem acima do mínimo exigido: bind, CSRF, transação, corrida de vaga tratada com `SKIP LOCKED`, preview de cobrança com `Decimal`.
+- **`pricing.py` + 33 testes verdes**: já cobre carência, frações e teto da RN01/RN02 no lado Python.
+- `AGENTS.md` e `opencode.json` versionados (`git push` e `docker compose down -v` negados).
+
+## 1.5 Plano sugerido para fechar a A3, em ordem
+
+| Prioridade | Tarefa | Critério afetado |
+|:---:|---|---|
+| 1 | Fazer `docker compose up -d --wait` subir do zero: imagem `postgres:17` pura, sem `pg_cron`/`pg_stat_monitor`, sem `wal_keep_segments`; scripts em ordem, com `ON_ERROR_STOP`; consultas fora da carga | DDL, compose (zera tudo se falhar) |
+| 2 | **Escrever `registrar_entrada` e `registrar_saida`** (RN01–RN05) com `RAISE EXCEPTION 'PARKING-00x: ...'`, sem `COMMIT`, e **um trigger de regra** (ex.: bloquear entrada em vaga `BLOQUEADA`, ou auditar mudança de status em `log_auditoria_vaga`) | Procedures (6 pts) |
+| 3 | Nomear constraints, `ON DELETE` explícito, `CHECK`s; decidir sobre `tenant`/RLS | DDL (6 pts) |
+| 4 | `02_inserts.sql` com vagas, veículos e movimentações **relativas a hoje** e fronteiras (15 min exatos, 16 min, 12 h exatas, vaga bloqueada, empate no ranking) | Consultas, testes |
+| 5 | Reescrever Q-consultas: pelo menos 2 com `RANK()/ROW_NUMBER()/SUM() OVER` e 1 com `NOT EXISTS` | Consultas (10 pts) |
+| 6 | Alinhar `app/services.py` ao DDL real (nomes de coluna, UUID, tenant) e apagar a cópia duplicada do app | Aplicação |
+| 7 | `tests/` pytest no banco (≥10, ideal: constraints, 2 erros de negócio, trigger, consultas, 2 sessões) | Verificação automatizada |
+| 8 | `performance/`: massa de 100–200 mil movimentações, `EXPLAIN ANALYZE` antes/depois em 3 índices, texto colado | Índices (4 pts) |
+| 9 | `der/estacionamento.puml` (Crow's Foot, mín./máx.) + imagem | DER (6 pts) |
+| 10 | Seção Uso de IA preenchida com o que de fato aconteceu; commits de todos; tag de entrega | Documentação (4 pts) |
+
+---
+
+# PARTE 2 — README do projeto (pronto para copiar para `README.md`)
+
+---
+
+# Parking Control
+
+Sistema de gerenciamento de estacionamento de um shopping (cerca de 200 vagas). O cliente não reserva: recebe uma vaga livre na hora da entrada. O banco (PostgreSQL 17) guarda as regras de cobrança e de ocupação; a aplicação web (Python/Flask) opera a entrada, a saída e os relatórios.
+
+> **Estado atual:** a aplicação web e o modelo físico existem; as procedures de negócio, os testes de banco, as medições de índice e o DER em Crow's Foot ainda estão em construção (marcados `TODO` abaixo).
+
+## 1. Domínio e regras de negócio
+
+| ID | Regra | Onde é aplicada |
+|---|---|---|
+| RN01 | **Carência:** permanência de até **15 minutos** é isenta | `registrar_saida` (TODO) · prévia em `app/pricing.py` |
+| RN02 | **Cobrança:** após a carência, vale a **primeira hora** da categoria e mais a **fração de 30 min** a cada 30 min seguintes; o valor para de crescer após **12 horas** (diária) | `registrar_saida` (TODO) · prévia em `app/pricing.py` |
+| RN03 | Uma **vaga** não pode ter mais de uma movimentação ativa ao mesmo tempo | `registrar_entrada` (TODO) · índice parcial `idx_movimentacao_ativa` |
+| RN04 | Um **veículo** não pode ter mais de uma movimentação ativa ao mesmo tempo | `registrar_entrada` (TODO) |
+| RN05 | **Vaga bloqueada** não recebe entrada; a saída libera a vaga e preserva o histórico | `registrar_entrada` / trigger de auditoria (TODO) |
+
+**Tabela de tarifas** (dados de exemplo em `02_inserts.sql`):
+
+| Categoria | 1ª hora | Cada fração de 30 min |
+|---|---:|---:|
+| Carro | R$ 30,00 | R$ 5,00 |
+| Moto | R$ 12,00 | R$ 5,00 |
+| Carro PCD | R$ 15,00 | R$ 5,00 |
+| Moto PCD | R$ 6,00 | R$ 5,00 |
+
+Exemplos (conferidos pelos testes de `pricing.py`): carro por 15 min → R$ 0,00; carro por 16 min → R$ 30,00; carro por 90 min → R$ 35,00; qualquer permanência ≥ 12 h → teto da diária.
+
+> **TODO (decisão do grupo):** o teto está implementado como "o valor deixa de crescer em 720 min" (carro: R$ 30 + 22 × R$ 5 = **R$ 140,00**). Se a diária for um valor fixo por categoria, falta uma coluna no DDL.
+
+## 2. Modelo (DER)
+
+Modelo físico atual (10 tabelas; `log_auditoria_vaga_archive` é a cópia de arquivo do log):
+
+```mermaid
+erDiagram
+    TENANT ||--o{ CLIENTE : possui
+    TENANT ||--o{ CATEGORIA_VAGA : possui
+    CLIENTE ||--o{ VEICULO : "tem"
+    CATEGORIA_VAGA ||--o{ VAGA : classifica
+    VEICULO ||--o{ MOVIMENTACAO : realiza
+    VAGA ||--o{ MOVIMENTACAO : "é ocupada em"
+    MOVIMENTACAO ||--o| PAGAMENTO : "gera (0..1)"
+    MOVIMENTACAO ||--|{ MOVIMENTACAO_OPERADOR : "é atendida por"
+    OPERADOR ||--o{ MOVIMENTACAO_OPERADOR : atende
+    VAGA ||--o{ LOG_AUDITORIA_VAGA : "tem histórico"
+    OPERADOR |o--o{ LOG_AUDITORIA_VAGA : altera
 ```
-├── postgresql/           # Schema SQL (DDL, seeds, consultas, índices)
-│   ├── 01_ddl.sql       # 10 tabelas, enums, RLS, partições
-│   ├── 02_inserts.sql   # Dados iniciais (tenant, categorias, operador)
-│   ├── 03_consultas.sql # 10 consultas analíticas
-│   └── 04_indices.sql   # 10 índices + índices de partições
-├── procedures/
-│   └── postgresql_procedures.sql # Triggers, procedures, pg_cron jobs
-├── python/
-│   ├── estacionamento_app.py     # CLI app (psycopg3 pool, Decimal, SAVEPOINT)
-│   └── requirements.txt
-├── tests/                # Pytest suite (9 arquivos)
-│   ├── conftest.py       # Fixture pool + tenant context
-│   ├── test_ddl.py       # Tabelas, constraints, RLS, partições
-│   ├── test_dados.py     # Seeds, FK integrity, uniques
-│   ├── test_procedures.py# RN01-RN05 (carência, teto, vaga única, veículo único, bloqueada)
-│   ├── test_triggers.py  # updated_at, tenant_id, soft_delete, audit
-│   ├── test_consultas.py # 10 queries retornam colunas esperadas
-│   ├── test_indices.py   # 10 índices existem
-│   ├── test_concorrencia.py # 2 sessões: mesma vaga + mesmo veículo
-│   └── test_app_python.py # End-to-end CLI app
-├── performance/
-│   ├── carga.sql         # 200k movimentações, 50k veículos
-│   └── medir.py          # 10 queries ×100, EXPLAIN ANALYZE, CSV/JSON
-├── scripts/
-│   └── mutacao.py        # Mutation testing (injeta defeitos, reporta killed/survived)
-├── der/
-│   ├── estacionamento.puml   # PlantUML unificado (classes + sequência + atividades)
-│   └── estacionamento.mmd    # Mermaid (ER + sequence + flowchart)
-├── docker/
-│   ├── Dockerfile.python
-│   └── init-postgresql.sh
-├── docker-compose.yml    # Profis: postgres, test, app, performance
-└── README.md
-```
 
-## Regras de Negócio (RN01-RN05)
+- **N:M resolvido:** `MOVIMENTACAO` × `OPERADOR` por `MOVIMENTACAO_OPERADOR` (PK composta, atributo `papel` = `ENTRADA` | `SAIDA`).
+- **Entidade com estado:** `VAGA.status` (`LIVRE`, `OCUPADA`, `BLOQUEADA`) e `MOVIMENTACAO` (`saida IS NULL` = ativa).
 
-| Regra | Descrição | Implementação |
-|-------|-----------|---------------|
-| **RN01** | Carência 15 min: isento | `calcular_valor_cobrado()` retorna 0 se minutos ≤ 15 |
-| **RN02** | Teto diária 12h: R$ 98,00 | `LEAST(valor_calculado, 98.00)` na function |
-| **RN03** | Vaga única ativa | Índice único parcial `uq_vaga_ativa (vaga_id WHERE saida IS NULL)` |
-| **RN04** | Veículo único ativo | Índice único parcial `uq_veiculo_ativo (veiculo_id WHERE saida IS NULL)` |
-| **RN05** | Vaga bloqueada não aceita entrada | Trigger `check_vaga_bloqueada()` + validação na procedure |
+Fontes em PlantUML: `DER/` (classes, atividade e sequência). **TODO:** `der/estacionamento.puml` em Crow's Foot com cardinalidades (mín., máx.) e a imagem `der/estacionamento.png`.
 
-## Como Rodar
+### Decisões de design
 
-### Pré-requisitos
-- Docker + Docker Compose
-- PostgreSQL 17 (container)
-- Python 3.12 (container)
+| Decisão | Justificativa |
+|---|---|
+| `CATEGORIA_VAGA` guarda as tarifas | O preço pertence à categoria da vaga (carro, moto, PCD), não ao veículo; mudar a tarifa não mexe nas vagas |
+| `MOVIMENTACAO` separada de `VAGA` e `VEICULO` | A permanência é um fato com início e fim; a vaga e o veículo existem sem ela. Histórico preservado (RN05) |
+| `MOVIMENTACAO_OPERADOR` como entidade associativa | Mais de um operador pode atuar (quem registrou a entrada e quem registrou a saída); o `papel` é atributo da relação |
+| `PAGAMENTO` 0..1 por movimentação (`UNIQUE movimentacao_id`) | Uma movimentação isenta (RN01) não gera pagamento; nunca há dois pagamentos para a mesma saída |
+| `LOG_AUDITORIA_VAGA` | Histórico de mudança de status da vaga, independente da aplicação (TODO: trigger que grava) |
+| `movimentacao` particionada por ano de `entrada` | A tabela que mais cresce; o histórico antigo pode ser desanexado sem afetar o resto |
+| `ENUM` para `status_vaga` e `papel_operacional` | Valor inválido barrado pelo banco |
+| Soft delete em `operador` e `pagamento` | Preserva auditoria financeira (TODO: o trigger atual não impede o `DELETE`) |
+| **TODO:** `tenant` + RLS | Decidir se fica: é multi-shopping, mas nenhuma regra do domínio depende disso |
 
-### Subir banco + pgAdmin
+## 3. Como rodar
+
+> **TODO:** só vale depois de o compose subir do zero (ver Parte 1, seção 1.3). Roteiro-alvo, igual ao que o professor executa:
+
 ```bash
-docker compose up -d postgres pgadmin
+docker compose up -d --wait          # PostgreSQL 17 com esquema, dados, procedures e índices
+docker compose run --rm testes       # testes automatizados no banco
+docker compose --profile app up -d   # aplicação web em http://localhost:8000
+docker compose down -v               # apaga os dados
 ```
-- PostgreSQL: `localhost:5432` (user: `parking_user`, pass: `parking_pass`, db: `parking_control`)
-- pgAdmin: `localhost:5050` (admin@parking.local / admin)
 
-### Rodar testes
+Rodar só a aplicação web (hoje funciona para os testes unitários):
+
 ```bash
-docker compose --profile test up --build testes
+cd parking-control-web
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest                                # 33 testes (preço, CSRF, placas, telas), sem banco
+export DATABASE_URL=postgresql://parking_user:parking_pass@localhost:5432/parking_control
+flask --app wsgi run --debug
 ```
 
-### Rodar app CLI
-```bash
-docker compose --profile app up --build app-python
-# Ou localmente:
-cd python && pip install -r requirements.txt
-python estacionamento_app.py entrada ABC1234 A001
-python estacionamento_app.py saida ABC1234
-python estacionamento_app.py vagas --categoria 1
-python estacionamento_app.py relatorio 2026-01-01 2026-01-31
+Senhas do `docker-compose.yml` (`parking_pass`, `admin`) são **de laboratório**.
+
+### Aplicação web (Python 3.12, Flask, Jinja2, psycopg 3)
+
+| Tela | Rota | O que faz |
+|---|---|---|
+| Painel | `/` | Grade de vagas por setor, atualizada a cada 15 s |
+| Entrada | `/entrada` | Consulta a placa, cadastra veículo novo, atribui vaga automática (`FOR UPDATE SKIP LOCKED`) e chama `registrar_entrada` |
+| Saída | `/saida` | Mostra tempo e valor estimado e chama `registrar_saida` |
+| Ticket | `/movimentacoes/<id>` | Comprovante para impressão |
+| Movimentações / Vagas / Cadastros | `/movimentacoes` `/vagas` `/clientes` `/veiculos` `/operadores` `/categorias` | Histórico com filtros, bloqueio de vaga (RN05), cadastros |
+| Relatórios | `/relatorios/` | Ocupação, receita, permanência, picos, ranking, auditoria |
+
+Decisões: SQL sempre com bind (`%s`); transação explícita em `app/db.py` (commit/rollback); CSRF em todo POST; valores monetários como `Decimal`; erro de negócio do banco (`P0001`) vira mensagem na tela. O valor da tela de saída é só **prévia**: o oficial é o que a procedure grava.
+
+## 4. Estrutura do repositório
+
+```
+parking-control/
+├── README.md · AGENTS.md · opencode.json
+├── docker-compose.yml
+├── DER/                      # Classes, Atividade, Sequência (PlantUML)   [TODO: der/estacionamento.puml]
+├── postgresql/               # 01_ddl · 02_inserts · 03_consultas · 04_indices
+├── procedures/               # postgresql_procedures.sql
+├── docker/                   # init-postgresql.sh · Dockerfile.python
+├── python/                   # requirements.txt                            [TODO: app de linha de comando, se mantida]
+├── parking-control-web/      # aplicação Flask (app/, tests/, Dockerfile)  [TODO: manter uma só cópia]
+├── tests/                    # [TODO: testes no banco]
+└── performance/              # [TODO: carga, medir.py, explain_antes_depois.txt]
 ```
 
-### Performance + Carga
-```bash
-# Carregar dados de teste (200k movs, 50k veículos)
-docker compose exec postgres psql -U parking_user -d parking_control -f /docker-entrypoint-initdb.d/performance/carga.sql
+## 5. Testes
 
-# Medir queries (100 iterações cada)
-docker compose --profile performance up --build performance
-```
+| Camada | Situação |
+|---|---|
+| App web (`pricing`, CSRF, placas, telas, erro de negócio com serviços simulados) | ✅ 33 testes passando |
+| Banco: constraints, procedures (caminho feliz + 2 erros de negócio), trigger, 10 consultas, 2 sessões | ❌ TODO (mínimo do professor: 10 testes no banco) |
 
-### Mutation Testing
-```bash
-docker compose --profile test up --build testes
-# Dentro do container:
-cd /scripts && python mutacao.py
-# Gera mutation_report.json com score
-```
+## 6. Desempenho: índices
 
-## Estrutura do Banco
+10 índices já definidos em `postgresql/04_indices.sql` (FKs `veiculo.cliente_id`, `vaga.categoria_id`, `pagamento.movimentacao_id`; busca por `placa` e `status`; parcial `WHERE saida IS NULL` para movimentação ativa).
 
-### Tabelas Principais
-| Tabela | Descrição | Particularidades |
-|--------|-----------|------------------|
-| `tenant` | Multi-tenancy root | RLS policy `tenant_isolation` |
-| `cliente` | Clientes do shopping | UK `(tenant_id, documento)` |
-| `veiculo` | Veículos dos clientes | UK `(tenant_id, placa)` |
-| `categoria_vaga` | Tipos de vaga + tarifas | Carro, Moto, PCD |
-| `vaga` | Vagas físicas | Status: LIVRE/OCUPADA/BLOQUEADA |
-| `operador` | Operadores de entrada/saída | Soft delete (`deleted_at`) |
-| `movimentacao` | Entradas/saídas | **Particionada por ano** (entrada) |
-| `movimentacao_operador` | N:M operador x movimento | Papel: ENTRADA/SAIDA |
-| `pagamento` | Pagamentos realizados | Soft delete, UK `movimentacao_id` |
-| `log_auditoria_vaga` | Histórico de status | Auto-populado por trigger |
-| `log_auditoria_vaga_archive` | Arquivo particionado | Retenção 6 meses + 2 anos |
+> **TODO:** medir com massa de dados e colar o plano como texto. Modelo da tabela:
 
-### Índices Principais
-```sql
--- Lookup por documento/placa
-idx_cliente_documento (tenant_id, documento)
-idx_veiculo_placa (tenant_id, placa)
+| Consulta | Sem índice | Com índice | Plano antes → depois |
+|---|---:|---:|---|
+| Movimentação ativa de um veículo | TODO ms | TODO ms | `Seq Scan` → `Index Scan` (TODO) |
+| Movimentações de uma vaga | TODO ms | TODO ms | TODO |
+| Busca por placa | TODO ms | TODO ms | TODO |
 
--- Vagas por status/categoria
-idx_vaga_status (tenant_id, status)
-idx_vaga_categoria (categoria_id)
+Planos reais em `performance/explain_antes_depois.txt` (`EXPLAIN ANALYZE`).
 
--- Movimentação (particionada + índices por partição)
-idx_movimentacao_veiculo_entrada (tenant_id, veiculo_id, entrada)
-idx_movimentacao_vaga_entrada (tenant_id, vaga_id, entrada)
-idx_movimentacao_ativa (tenant_id, veiculo_id) WHERE saida IS NULL
+## 7. Dificuldades e aprendizados
 
--- Pagamento + Auditoria
-idx_pagamento_movimentacao (movimentacao_id)
-idx_log_auditoria_vaga_data (tenant_id, vaga_id, data_alteracao)
-```
+> **TODO:** preencher com o que o grupo viveu. Pontos que já apareceram no projeto e valem registro:
+> - o app foi escrito antes de existir o DDL e os nomes divergiram (`minutos`/`minutos_permanencia`, `valor`/`valor_cobrado`, `int`/`UUID`);
+> - configuração do compose copiada de um cenário de produção (`pg_cron`, `pg_stat_monitor`, replicação) que não existe na imagem oficial;
+> - um erro dentro de uma transação aborta a transação inteira no PostgreSQL (o app trata com transação por operação).
 
-### Procedures & Triggers
-| Objeto | Função |
-|--------|--------|
-| `update_atualizado_em()` | Trigger `BEFORE UPDATE` em 7 tabelas |
-| `set_tenant_id()` | Trigger `BEFORE INSERT` seta `tenant_id` da sessão |
-| `soft_delete()` | Trigger `BEFORE DELETE` em operador/pagamento |
-| `registrar_entrada(veiculo, vaga, operador)` | Valida RN03/RN04/RN05, insere mov + operador, atualiza vaga |
-| `registrar_saida(veiculo, operador)` | Calcula valor (RN01/RN02), libera vaga, insere operador |
-| `calcular_valor_cobrado(min, h1, fracao)` | Função pura: carência 15min, fracões 30min, teto 98 |
-| `create_future_partitions()` | Cria partições anuais (pg_cron mensal) |
-| `hard_delete_old_records()` | Remove soft-deleted > 30 dias (pg_cron diário) |
-| `archive_old_audit_logs()` | Move logs > 6 meses para archive (pg_cron diário) |
-| `drop_old_archive_partitions()` | Drop partitions > 2 anos (pg_cron mensal) |
+## Uso de IA
 
-## Testes
+**Ferramenta e modelo:** OpenCode + Nemotron 3 Ultra (`nvidia/nemotron-3-ultra-550b-a55b:free`) via OpenRouter, conforme `opencode.json`.
+**Skills versionadas em `.opencode/skills/`:** `caveman*`, `grilling`, `grill-me`, `investigate-first`, `lean-build`, `migration`, `postgresql-best-practices`, `handoff` — **TODO: listar só as que realmente foram usadas.**
+**Outras ferramentas:** **TODO:** declarar qual ferramenta/modelo escreveu a aplicação web, se foi diferente da acima (o professor aceita outro modelo, desde que declarado com versão).
+**Configuração versionada:** `opencode.json` (push negado, comandos com `ask`) e `AGENTS.md`.
 
-### Cobertura
-```bash
-# 9 arquivos de teste, ~80+ casos
-pytest tests/ -v --tb=short
-```
+### Registros (mínimo 5 linhas, ≥ 4 tipos de artefato, ≥ 2 com erro real)
 
-| Arquivo | Foco |
-|---------|------|
-| `test_ddl.py` | 11 tabelas, PKs, FKs, UKs, enums, RLS, partições |
-| `test_dados.py` | Seeds, integridade referencial, constraints únicas |
-| `test_procedures.py` | RN01-RN05 via procedures |
-| `test_triggers.py` | updated_at, tenant_id auto, soft_delete, audit log |
-| `test_consultas.py` | 10 queries analíticas retornam colunas esperadas |
-| `test_indices.py` | 10 índices base + índices de partições + parciais |
-| `test_concorrencia.py` | Race conditions: mesma vaga (SKIP LOCKED), mesmo veículo |
-| `test_app_python.py` | CLI app: entrada/saida, Decimal, SAVEPOINT, relatórios |
+As duas primeiras linhas são **candidatas** achadas na revisão do repositório; confirmem rodando e completem a coluna "o que o grupo fez". As demais só entram se de fato aconteceram.
 
-### Concorrência
-- **Mesma vaga**: `FOR UPDATE SKIP LOCKED` garante que 2 threads não pegam a mesma vaga
-- **Mesmo veículo**: Índice único parcial `uq_veiculo_ativo` bloqueia 2ª entrada
-- **SAVEPOINT** por chamada: rollback parcial em erro sem perder transação externa
+| # | Artefato | Pedido (resumo) | O que o agente errou ou omitiu | O que o grupo fez |
+|---|---|---|---|---|
+| 1 | `parking-control-web/app/services.py` | Interface web chamando as procedures do estacionamento | Escreveu o SQL **sem ler o `01_ddl.sql`** (admitido no README do app): `minutos`/`valor` em vez de `minutos_permanencia`/`valor_cobrado`, `movimentacao_id` como `int` (é UUID), sem tenant | TODO: alinhar ao DDL e criar teste de integração |
+| 2 | `docker-compose.yml` | Subir PostgreSQL 17 com monitoramento e replicação | Usou `wal_keep_segments` (removido no PG 13) e bibliotecas (`pg_cron`, `pg_stat_monitor`) que a imagem oficial não tem | TODO: confirmar a falha ao subir e simplificar o compose |
+| 3 | `procedures/postgresql_procedures.sql` | TODO | TODO | TODO |
+| 4 | `postgresql/03_consultas.sql` | TODO (10 consultas) | Sem window function e sem `NOT EXISTS`, exigidos no enunciado | TODO |
+| 5 | `performance/explain_antes_depois.txt` | TODO | TODO | TODO |
 
-## Performance
+### Reflexão do grupo
 
-### Carga de Teste
-```sql
--- performance/carga.sql
--- 1.000 vagas (500 carro + 500 moto)
--- 50.000 veículos (25k carro + 25k moto)
--- 200.000 movimentações (últimos 90 dias, 80% finalizadas)
-```
+- **Onde a IA mais ajudou:** Desenvolvimento do sistema conforme solicitado pelo professor. 
+- **Onde mais errou:** TODO (candidato: tudo o que foi escrito sem executar no banco real)
+- **O que o grupo faria diferente:** TODO
+- **Regra que ficou no `AGENTS.md`:** TODO (sugestão do exemplo do professor: "todo SQL escrito vale depois de executado no banco")
 
-### Benchmark
-```bash
-# performance/medir.py
-# 10 queries × 100 iterações
-# EXPLAIN ANALYZE antes/depois
-# Saída: CSV + JSON com min/max/mean/median/p95/p99
-```
+### Defesa oral
 
-### Queries Medidas
-1. Q01 - Vagas livres por categoria/setor
-2. Q02 - Movimentações ativas com tempo decorrido
-3. Q03 - Faturamento por período/categoria
-4. Q04 - Tempo médio permanência por categoria
-5. Q05 - Ocupação % por setor/hora (24h)
-6. Q06 - Vagas PCD livres/ocupadas/bloqueadas
-7. Q07 - Top 10 veículos por frequência (90 dias)
-8. Q08 - Receita por operador (30 dias)
-9. Q09 - Alertas: veículos >12h + vagas bloqueadas >1h
-10. Q10 - Auditoria completa de uma vaga
-
-## Mutation Testing
-
-### Mutantes Injetados (8)
-| Mutante | Defeito | Teste Alvo |
-|---------|---------|------------|
-| `rn01_carencia_removed` | Remove carência 15min | `test_rn01_carencia_15_min_isento` |
-| `rn02_teto_removed` | Remove teto diária | `test_rn02_teto_diaria_12h` |
-| `rn03_vaga_unica_removed` | Drop unique index vaga | `test_rn03_vaga_unica_ocupada` |
-| `rn04_veiculo_unico_removed` | Drop unique index veículo | `test_rn04_veiculo_unico_ativo` |
-| `rn05_bloqueada_removed` | Drop trigger bloqueada | `test_rn05_vaga_bloqueada_nao_pode_entrar` |
-| `proc_registrar_entrada_broken` | Não valida veículo ativo | `test_rn04_veiculo_unico_ativo` |
-| `proc_registrar_saida_broken` | Não calcula valor, não libera vaga | `test_rn02_teto_diaria_12h` |
-
-### Executar
-```bash
-python scripts/mutacao.py
-# Saída: mutation_report.json com score
-```
-
-## DER (Diagrama Entidade-Relacionamento)
-
-### Arquivos
-- `der/estacionamento.puml` - PlantUML (classes + sequência + atividades unificados)
-- `der/estacionamento.mmd` - Mermaid (ER + sequence + flowchart)
-
-### Renderizar PNG
-```bash
-# PlantUML
-java -jar plantuml.jar der/estacionamento.puml
-
-# Mermaid CLI
-mmdc -i der/estacionamento.mmd -o der/estacionamento.png
-```
-
-## Variáveis de Ambiente
-
-| Variável | Padrão | Descrição |
-|----------|--------|-----------|
-| `PGHOST` | localhost | Host PostgreSQL |
-| `PGPORT` | 5432 | Porta |
-| `PGDATABASE` | parking_control | Database |
-| `PGUSER` | parking_user | Usuário |
-| `PGPASSWORD` | parking_pass | Senha |
-| `PERF_ITERATIONS` | 100 | Iterações no benchmark |
-| `PERF_OUTPUT_CSV` | performance_results.csv | Arquivo CSV |
-| `PERF_OUTPUT_JSON` | performance_results.json | Arquivo JSON |
-
-## IA / LLM Notes
-
-Este projeto foi desenvolvido com assistência de IA seguindo:
-- **Caveman Mode**: Respostas técnicas diretas, sem cerimônia
-- **Fases sequenciais**: DDL → Tests → App → Perf/Mutation → Docs
-- **PostgreSQL-first**: Regras de negócio no banco (constraints, triggers, procedures)
-- **Testes parametrizados**: pytest fixtures, concorrência real
-- **Mutation testing**: Valida qualidade dos testes injetando defeitos reais
+Todos os integrantes devem saber explicar qualquer constraint, consulta, procedure ou trigger, escritos por nós ou pelo agente. **TODO:** cada integrante lista o que escolheu estudar a fundo.
 
 ## Licença
 
-Projeto educacional - uso livre para estudo e referência.
+Uso didático.
+
+---
+
+## Apêndice — Checklist final do professor (marque antes de postar)
+
+- [ ] README com os 7 blocos (domínio, DER, decisões, como rodar, performance, dificuldades, Uso de IA)
+- [ ] SGBD (PostgreSQL) e linguagem (Python) declarados no README **e** no `AGENTS.md`
+- [ ] DER em PlantUML, 6+ entidades, cardinalidades (mín., máx.), N:M resolvido
+- [ ] `01_ddl.sql` e `02_inserts.sql` rodam do zero; constraints nomeadas; `ON DELETE` explícito
+- [ ] 10 consultas (2+ JOIN, 2+ window, 2+ agregação), resultado conferido por teste
+- [ ] 2 procedures e 1 trigger, com erro tratado e sem `COMMIT`
+- [ ] 3 índices e `explain_antes_depois.txt` com planos e tempos reais
+- [ ] Aplicação: bind, procedure, erro de negócio, transação
+- [ ] `docker compose up -d --wait` e `docker compose run --rm testes` funcionam numa **cópia limpa**
+- [ ] 10+ testes automatizados no banco
+- [ ] Commits de **todos** os integrantes, em Conventional Commits; `.gitignore`; **tag da entrega**
+- [ ] `AGENTS.md` e `opencode.json` coerentes com o repositório
+- [ ] Seção Uso de IA (≥ 5 registros, ≥ 2 erros reais, reflexão)
+- [ ] Nenhuma senha real, chave de API ou `.env` no repositório
+- [ ] Capa em PDF (nome, integrantes com RA, link, tag e hash do commit) + zip com `.git` + link do GitHub (Anima Hub)
